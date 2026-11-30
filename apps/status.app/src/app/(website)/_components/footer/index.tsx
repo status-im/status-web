@@ -1,3 +1,4 @@
+import { ExternalIcon } from '@status-im/icons/12'
 import { cx } from 'class-variance-authority'
 import NextImage from 'next/image'
 import { getTranslations } from 'next-intl/server'
@@ -73,9 +74,12 @@ export const Footer = async () => {
                 link: chunks => (
                   <Link
                     href={`${LEGAL.termsOfUse.href}#4-disclaimer`}
-                    className="whitespace-nowrap text-neutral-30 underline underline-offset-2 hover:text-white-100"
+                    className="inline-flex items-center gap-1 whitespace-nowrap text-neutral-30 hover:text-white-100"
                   >
-                    {chunks}
+                    <span className="underline underline-offset-2">
+                      {chunks}
+                    </span>
+                    <ExternalIcon aria-hidden="true" />
                   </Link>
                 ),
               })}
