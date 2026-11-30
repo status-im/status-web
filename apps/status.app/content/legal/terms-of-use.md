@@ -58,6 +58,14 @@ Status is not liable for any loss resulting from your action (or inaction) and d
 
 Nothing in this Website should be construed by you as an offer to buy or sell, or soliciting any offer to buy or sell any tokens or any security.
 
+Crypto assets are inherently volatile and involve financial risk. Their value
+may fluctuate significantly, and you may lose some or all of your crypto assets.
+
+With a self-custodial wallet, you have full control over your crypto assets and
+are solely responsible for securely storing your recovery phrase. Lost recovery
+phrases cannot be restored, which may result in the permanent loss of access to
+your crypto assets.
+
 ## 5. Intellectual property rights
 
 Status owns all copyrights, domains, trade dress (look and feel), design rights and themes, trademarks, logos, graphics, and other intellectual property rights associated with the Status brand. You must not use such trademarks, logos, or graphics without Status' prior written approval. To request permission to use our copyrighted material or trademarks, such as logos, please contact [marketing@status.im](mailto:marketing@status.im).
@@ -102,7 +110,7 @@ In these terms, "dispute" has the broadest meaning enforceable by law and includ
 
 We prefer arbitration over litigation as we believe it meets our principle of resolving disputes in the most efficient and cost effective manner. You are bound by the following arbitration clause, which waives your right to litigation and to be heard by a judge. Please note that court review of an arbitration award is limited. You also waive all your rights to a jury trial (if any) in any and all jurisdictions.
 
-If a (potential) dispute arises, you must first use your reasonable efforts to resolve it amicably with Status by reaching out to Status' legal team at [legal@status.im](mailto:legal@status.im). If these efforts do not result in a resolution of such dispute, you shall then send to [legal@status.im](mailto:legal@status.im) a written notice of dispute setting out (i) the nature of the dispute, and the claim you are making; and (ii) the remedy you are seeking.
+If a (potential) dispute arises, you must first use your reasonable efforts to resolve it amicably with Status by reaching out to Status' legal team at [legal@status.app](mailto:legal@status.app). If these efforts do not result in a resolution of such dispute, you shall then send to [legal@status.app](mailto:legal@status.app) a written notice of dispute setting out (i) the nature of the dispute, and the claim you are making; and (ii) the remedy you are seeking.
 
 If you and Status are unable to further resolve this dispute within sixty (60) calendar days of Status receiving this notice of dispute, then any such dispute will be referred to and finally resolved by you and Status through an arbitration administered by the Swiss Chambers' Arbitration Institution in accordance with the Swiss Rules of International Arbitration for the time being in force, which rules are deemed to be incorporated herein by reference. The arbitral decision may be enforced in any court. The arbitration will be held in Zug, Switzerland, and may be conducted via video conference virtual/online methods if possible. The tribunal will consist of one arbitrator, and all proceedings as well as communications between the parties will be kept confidential. The language of the arbitration will be in English. Payment of all relevant fees in respect of the arbitration, including filing, administration and arbitrator fees will be in accordance with the Swiss Rules of International Arbitration.
 
@@ -120,6 +128,6 @@ The captions and headings identifying sections and subsections of these Website 
 
 If any section of these Websites Terms of Use is determined to be unlawful, void, or unenforceable, the unenforceable portion will be deemed to be severed from these terms. Such determination shall not affect the validity and enforceability of any other remaining terms. Any failure by Status to exercise or enforce any right or provision of these Website Terms of Use will not constitute our waiver of such right or provision.
 
-If you have specific questions about these Website Terms of Use, please contact us at [legal@status.im](mailto:legal@status.im).
+If you have specific questions about these Website Terms of Use, please contact us at [legal@status.app](mailto:legal@status.app).
 
 This document is licensed under CC-BY-SA.
