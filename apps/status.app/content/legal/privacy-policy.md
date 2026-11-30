@@ -43,7 +43,7 @@ Ask us for a copy of your personal data, which may also be transferred to anothe
 Withdraw your consent to process your personal data (only if consent was asked for a processing activity), which only affects processing activities that are based on your consent and doesn't affect the validity of such processing activities before you have withdrawn your consent;
 Object to the processing of your personal data; and
 File a complaint with the Federal Data Protection and Information Commissioner (FDPIC), if you believe that your personal data has been processed unlawfully.
-To the extent that you have any questions about the Status Website - Privacy Policy, please email us at [legal@status.im](mailto:legal@status.im).
+To the extent that you have any questions about the Status Website - Privacy Policy, please email us at [legal@status.app](mailto:legal@status.app).
 
 ## 7. Third party links
 

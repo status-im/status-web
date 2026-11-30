@@ -1,3 +1,4 @@
+import { cx } from 'class-variance-authority'
 import NextImage from 'next/image'
 import { getTranslations } from 'next-intl/server'
 
@@ -33,11 +34,60 @@ export const Footer = async () => {
         <AccordionMenu />
       </div>
       {/* FOOTER LINKS */}
-      <div className="grid gap-5 px-6 pb-12 pt-6 lg:grid-cols-[1fr,auto,auto] lg:pb-6">
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3">
-          <span className="text-13 text-neutral-50">{t('copyright')}</span>
-          <Dot className="hidden text-neutral-50 lg:block" />
-          <div className="flex items-center gap-2 2md:gap-3">
+      <div
+        className={cx(
+          'grid gap-5 px-6 pb-12 pt-6 lg:grid-cols-[1fr,auto,auto] lg:pb-6',
+          !isGetSite &&
+            'lg:items-end lg:border-t lg:border-dashed lg:border-neutral-80'
+        )}
+      >
+        <div
+          className={cx(
+            'flex flex-col lg:flex-row lg:items-center lg:gap-x-3',
+            isGetSite ? 'gap-2' : 'min-w-0 gap-3 lg:flex-wrap lg:gap-y-2'
+          )}
+        >
+          <span
+            className={cx(
+              'text-13',
+              isGetSite ? 'text-neutral-50' : 'text-neutral-40'
+            )}
+          >
+            {t.rich('copyright', {
+              contact: chunks => (
+                <span className="whitespace-nowrap">{chunks}</span>
+              ),
+              email: chunks => (
+                <a
+                  href="mailto:legal@status.app"
+                  className="text-neutral-30 underline underline-offset-2 hover:text-white-100"
+                >
+                  {chunks}
+                </a>
+              ),
+            })}
+          </span>
+          {!isGetSite && (
+            <p className="text-pretty text-13 text-neutral-40 lg:order-last lg:basis-full">
+              {t.rich('disclaimer', {
+                link: chunks => (
+                  <Link
+                    href={`${LEGAL.termsOfUse.href}#4-disclaimer`}
+                    className="whitespace-nowrap text-neutral-30 underline underline-offset-2 hover:text-white-100"
+                  >
+                    {chunks}
+                  </Link>
+                ),
+              })}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2 2md:gap-3">
+            <Dot
+              className={cx(
+                'hidden text-neutral-50',
+                isGetSite ? 'lg:block' : '2xl:block'
+              )}
+            />
             <Link
               href={LEGAL.termsOfUse.href}
               className="text-13 text-neutral-40 transition-colors hover:text-neutral-50"
@@ -73,7 +123,7 @@ export const Footer = async () => {
         {!isGetSite && (
           <Link
             href={MESSARI_URL}
-            className="flex items-center gap-3 text-neutral-50 transition-colors hover:text-neutral-30"
+            className="flex items-center gap-3 border-t border-neutral-80 pt-4 text-neutral-50 transition-colors hover:text-neutral-30 lg:border-none lg:pt-0"
           >
             <MessariLogo />
             <span className="text-13">{t('messari')}</span>

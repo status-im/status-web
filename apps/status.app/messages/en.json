@@ -54,7 +54,8 @@
     "gitHub": "GitHub"
   },
   "footer": {
-    "copyright": "© Status Research & Development GmbH",
+    "copyright": "© Status Research & Development GmbH, Baarerstrasse 10, 6302 Zug, Switzerland. <contact>Contact: <email>legal@status.app</email></contact>",
+    "disclaimer": "Crypto assets are volatile and involve risk. Self-custody means recovery phrases cannot be restored if lost. Nothing on this website constitutes financial advice or an offer of tokens. <link>Full disclaimer</link>",
     "messari": "Messari Transparency Verified"
   },
   "promo": {
