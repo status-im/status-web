@@ -58,13 +58,14 @@ Status is not liable for any loss resulting from your action (or inaction) and d
 
 Nothing in this Website should be construed by you as an offer to buy or sell, or soliciting any offer to buy or sell any tokens or any security.
 
-Crypto assets are inherently volatile and involve financial risk. Their value
-may fluctuate significantly, and you may lose some or all of your crypto assets.
-
-With a self-custodial wallet, you have full control over your crypto assets and
-are solely responsible for securely storing your recovery phrase. Lost recovery
-phrases cannot be restored, which may result in the permanent loss of access to
-your crypto assets.
+Through Status Software, you may interact with Digital Assets. Digital Assets
+and their markets are highly volatile, unpredictable and involve a significant
+risk of loss. Their value may fluctuate significantly, and you may lose some or
+all of your Digital Assets. With a self-custodial wallet, you have full control
+over your Digital Assets and are solely responsible for securely storing your
+recovery phrase. Lost recovery phrases cannot be restored, which may result in
+the permanent loss of access to your Digital Assets. Please refer to the Status
+Software Terms of Use for more details.
 
 ## 5. Intellectual property rights
 
