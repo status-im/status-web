@@ -17,6 +17,10 @@ import type { BlogSearchResults } from './search-config'
  * Keep the paths inline at each read so the bundler traces the index file
  * instead of the working directory.
  *
+ * Turbopack cannot scope this read either and would trace the whole project,
+ * so the read opts out of tracing and next.config.mjs includes the file
+ * explicitly (outputFileTracingIncludes).
+ *
  * Keep in sync with the output path in scripts/generate-blog-search-index.ts.
  */
 let searchPayloadPromise: Promise<BlogSearchPayload> | undefined
@@ -47,7 +51,10 @@ async function loadBlogSearchPayload(): Promise<BlogSearchPayload> {
   let payload: string
   try {
     payload = await readFile(
-      path.join(cwd(), 'public/blog-search-index.json'),
+      /* turbopackIgnore: true */ path.join(
+        cwd(),
+        'public/blog-search-index.json'
+      ),
       'utf8'
     )
   } catch (error) {
@@ -57,7 +64,10 @@ async function loadBlogSearchPayload(): Promise<BlogSearchPayload> {
     if (!isMissingFile) throw error
 
     payload = await readFile(
-      path.join(cwd(), 'apps/status.app/public/blog-search-index.json'),
+      /* turbopackIgnore: true */ path.join(
+        cwd(),
+        'apps/status.app/public/blog-search-index.json'
+      ),
       'utf8'
     )
   }
