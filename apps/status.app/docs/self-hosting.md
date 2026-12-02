@@ -41,6 +41,32 @@ repository to ask, and otherwise fails the build. Failing is deliberate: an empt
 compiles fine and ships a `/specs` hub whose every detail URL 404s, which is how the specs section
 once went down in production.
 
+## What the build runs
+
+`pnpm --filter status.app build` runs `build:prepare` and then `next build`, which uses Turbopack.
+`build:prepare` runs these steps in order:
+
+1. [`scripts/generate-blog-maintenance.ts`](../scripts/generate-blog-maintenance.ts).
+2. `build:content`, which runs `scripts/ensure-specs-content.mjs` and then Contentlayer once.
+3. `lint:remark` and `lint:next`.
+4. `generate:blog-search`, which writes `public/blog-search-index.json`.
+
+Contentlayer runs as its own step because `next-contentlayer2` only hooks into webpack, so
+`next.config.mjs` no longer loads it as a plugin.
+
+`pnpm --filter status.app build:webpack` runs the same `build:prepare` and then
+`next build --webpack`. It is a fallback we keep for one release.
+
+Client bundles resolve Node-only modules (`fs`, `tls`, `net`, `child_process` and
+`@achingbrain/nat-port-mapper`, pulled in by `google-spreadsheet`) to
+[`src/empty-module.ts`](../src/empty-module.ts) through `turbopack.resolveAlias`. The `webpack()`
+callback in `next.config.mjs` mirrors those aliases for `build:webpack`.
+
+The blog search code reads `public/blog-search-index.json` through a path Turbopack cannot trace, so
+the read opts out of tracing and `next.config.mjs` lists the file in `outputFileTracingIncludes` for
+`/api/blog/search` and the blog routes. That keeps the index in the standalone output for those
+routes.
+
 ## Locale routing
 
 The [locale middleware](../src/middleware.ts) rewrites an unprefixed URL such as `/x` to `/en/x`,
