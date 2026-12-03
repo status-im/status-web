@@ -48,4 +48,5 @@ Next.js 16 app behind https://status.app: marketing site, help centre, specs hub
 ## Docs
 
 - [Self-hosting](docs/self-hosting.md): Docker, env, CDN caching and security for operators.
+- [Universal links](docs/universal-links.md): the paths the mobile apps claim in `public/.well-known/`.
 - [Docs index](docs/README.md): where deeper reference lives.
