@@ -40,8 +40,84 @@
 						"comment": "Group chat"
 					},
 					{
+						"/": "/m/*",
+						"comment": "Message"
+					},
+					{
+						"/": "/home-page",
+						"comment": "Home"
+					},
+					{
+						"/": "/wallet",
+						"comment": "Wallet"
+					},
+					{
 						"/": "/wallet/*",
 						"comment": "Wallet"
+					},
+					{
+						"/": "/market",
+						"comment": "Market"
+					},
+					{
+						"/": "/browser",
+						"comment": "Browser section"
+					},
+					{
+						"/": "/communities-portal",
+						"comment": "Discover communities"
+					},
+					{
+						"/": "/chats",
+						"comment": "Messages"
+					},
+					{
+						"/": "/ac",
+						"comment": "Activity centre"
+					},
+					{
+						"/": "/contact-requests",
+						"comment": "Contact requests"
+					},
+					{
+						"/": "/profile",
+						"comment": "Own profile"
+					},
+					{
+						"/": "/settings",
+						"comment": "Settings"
+					},
+					{
+						"/": "/settings/profile",
+						"comment": "Profile settings"
+					},
+					{
+						"/": "/settings/password",
+						"comment": "Password settings"
+					},
+					{
+						"/": "/settings/keycard",
+						"comment": "Keycard settings"
+					},
+					{
+						"/": "/settings/notifications",
+						"comment": "Notification settings"
+					},
+					{
+						"/": "/send",
+						"comment": "Send"
+					},
+					{
+						"/": "/swap",
+						"comment": "Swap"
+					},
+					{
+						"/": "/buy",
+						"comment": "Buy"
+					},
+					{
+						"/": "/receive",
+						"comment": "Receive"
 					}
 				]
 			},
@@ -84,8 +160,84 @@
 						"comment": "Group chat"
 					},
 					{
+						"/": "/m/*",
+						"comment": "Message"
+					},
+					{
+						"/": "/home-page",
+						"comment": "Home"
+					},
+					{
+						"/": "/wallet",
+						"comment": "Wallet"
+					},
+					{
 						"/": "/wallet/*",
 						"comment": "Wallet"
+					},
+					{
+						"/": "/market",
+						"comment": "Market"
+					},
+					{
+						"/": "/browser",
+						"comment": "Browser section"
+					},
+					{
+						"/": "/communities-portal",
+						"comment": "Discover communities"
+					},
+					{
+						"/": "/chats",
+						"comment": "Messages"
+					},
+					{
+						"/": "/ac",
+						"comment": "Activity centre"
+					},
+					{
+						"/": "/contact-requests",
+						"comment": "Contact requests"
+					},
+					{
+						"/": "/profile",
+						"comment": "Own profile"
+					},
+					{
+						"/": "/settings",
+						"comment": "Settings"
+					},
+					{
+						"/": "/settings/profile",
+						"comment": "Profile settings"
+					},
+					{
+						"/": "/settings/password",
+						"comment": "Password settings"
+					},
+					{
+						"/": "/settings/keycard",
+						"comment": "Keycard settings"
+					},
+					{
+						"/": "/settings/notifications",
+						"comment": "Notification settings"
+					},
+					{
+						"/": "/send",
+						"comment": "Send"
+					},
+					{
+						"/": "/swap",
+						"comment": "Swap"
+					},
+					{
+						"/": "/buy",
+						"comment": "Buy"
+					},
+					{
+						"/": "/receive",
+						"comment": "Receive"
 					}
 				]
 			}
