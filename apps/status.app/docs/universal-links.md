@@ -17,7 +17,11 @@ matches every tapped `status.app` link against the `components` list of the app'
 first matching component wins: an entry without `exclude` opens the app, an entry with
 `"exclude": true` sends the link to Safari, and a link that matches nothing also goes to Safari.
 
-The file must be valid JSON served over HTTPS with no redirect. It carries no signature, so Apple's
+On iOS 14 and later, devices fetch the file through Apple's CDN (`app-site-association.cdn-apple.com`),
+which caches it and refreshes on its own schedule, so a deploy can take hours or days to reach
+devices that already have the app installed.
+
+The file must be valid JSON served over HTTPS with no redirect. It carries no signature, so Branch's third-party
 [AASA validator](https://branch.io/resources/aasa-validator/) is the quickest check after a deploy.
 
 `components` patterns are not path segments: `*` matches any run of characters and `?` matches one,
@@ -30,7 +34,8 @@ The same list applies to both app IDs, `8B5X2M6H2Y.app.status.mobile` for the Ap
 `8B5X2M6H2Y.app.status.mobile.pr` for PR builds. Keep the two blocks identical; a path added to one
 of them only works on that build.
 
-Sharing links, each one a preview page on the web:
+Sharing links. Only `/c/*`, `/cc/*`, `/u/*` and `/m/*` have a preview page on the web; the others
+return 404 in a browser:
 
 | Path    | Opens             |
 | ------- | ----------------- |
