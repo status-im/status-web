@@ -5,10 +5,10 @@ are served. The files are
 [`public/.well-known/apple-app-site-association`](../public/.well-known/apple-app-site-association)
 for iOS and [`public/.well-known/assetlinks.json`](../public/.well-known/assetlinks.json) for
 Android, both served with a JSON content type by [`next.config.mjs`](../next.config.mjs).
+`apps/get.status.app` serves the same files, because its `public/` is a symlink to this one.
 
-The web team owns these files; the Status app team owns the paths in them. A new deep link in the app
-only reaches the app once the matching path lands here, so every change comes from a request on the
-app side.
+A new HTTPS deep link in the Status app only opens the app on iOS once its path is listed in the
+AASA file. Until then, iOS sends the link to Safari.
 
 ## How iOS uses the file
 
@@ -18,7 +18,7 @@ first matching component wins: an entry without `exclude` opens the app, an entr
 `"exclude": true` sends the link to Safari, and a link that matches nothing also goes to Safari.
 
 On iOS 14 and later, devices fetch the file through Apple's CDN (`app-site-association.cdn-apple.com`),
-which caches it and refreshes on its own schedule, so a deploy can take hours or days to reach
+which caches it and refreshes on its own schedule. A deploy can therefore take a while to reach
 devices that already have the app installed.
 
 The file must be valid JSON served over HTTPS with no redirect. It carries no signature, so Branch's third-party
@@ -34,8 +34,7 @@ The same list applies to both app IDs, `8B5X2M6H2Y.app.status.mobile` for the Ap
 `8B5X2M6H2Y.app.status.mobile.pr` for PR builds. Keep the two blocks identical; a path added to one
 of them only works on that build.
 
-Sharing links. Only `/c/*`, `/cc/*`, `/u/*` and `/m/*` have a preview page on the web; the others
-return 404 in a browser:
+Sharing links:
 
 | Path    | Opens             |
 | ------- | ----------------- |
@@ -77,22 +76,18 @@ including the whole marketing site and the help centre under `/help`, opens in t
 ## Overlap with website routes
 
 Most navigation paths have no route on the website. `/wallet` and `/profile` do have one: both are
-301 redirects to the help centre in the `redirects()` block of
-[`next.config.mjs`](../next.config.mjs), `/wallet` to `/help/wallet` and `/profile` to
-`/help/profile`, together with their `/:slug+` variants.
+301 redirects to the help centre in [`next.config.mjs`](../next.config.mjs), `/wallet` to
+`/help/wallet` and `/profile` to `/help/profile`.
 
 On iOS with the app installed those two links now open the app instead of following the redirect.
 That was already the case for everything under `/wallet/*`. The help centre pages keep their
 canonical `/help/...` URLs, which are not claimed, so the content stays reachable everywhere.
 
-The navigation paths with no website route return the 404 page in a browser. Serving something
-better there, a page that offers the app or the matching help article, is a web-side decision and not
-part of the association files.
+The navigation paths with no website route (`/market`, `/send`, `/chats` and the rest) return the
+404 page in a browser. Serving something better there is a web-side decision and not part of the
+association files.
 
 ## Android
 
-[`assetlinks.json`](../public/.well-known/assetlinks.json) grants
-`delegate_permission/common.handle_all_urls` to four packages, the current `app.status.mobile` and
-its `.pr` build plus the legacy `im.status.ethereum` pair. Android has no per-path list: the app
-declares its own intent filters and this file only vouches for the signing certificates. Paths added
-for iOS need no change here.
+[`assetlinks.json`](../public/.well-known/assetlinks.json) has no per-path list, so paths added for
+iOS need no change here.
