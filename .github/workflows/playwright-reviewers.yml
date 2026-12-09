@@ -2,11 +2,12 @@ name: Playwright PR reviewers
 
 # Requests reviews on the Playwright upgrade PRs opened by Dependabot (see
 # .github/dependabot.yml), so the maintainers below get notified. Dependabot
-# no longer supports a `reviewers` option. `pull_request_target` gives the
-# token write access on Dependabot PRs; the job never checks out PR code.
+# no longer supports a `reviewers` option. Dependabot `pull_request` runs get
+# a read-only token, raised by the job's `permissions` below. GitHub blocks
+# `pull_request_target` on public repos by default.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened]
 
 permissions: {}

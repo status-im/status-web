@@ -54,7 +54,7 @@ The root package's devDependencies (`turbo`, `husky`) are still installed, so th
 
 ## Playwright upgrade reviewers
 
-Dependabot opens the daily Playwright upgrade PRs but no longer supports a `reviewers` option, so [`playwright-reviewers.yml`](../.github/workflows/playwright-reviewers.yml) requests the reviews instead. It runs on `pull_request_target` when a PR is opened or reopened, and its job only runs for PRs from `dependabot[bot]` on `dependabot/npm_and_yarn/playwright-*` branches. `pull_request_target` gives the token write access on Dependabot PRs; the job never checks out PR code.
+Dependabot opens the daily Playwright upgrade PRs but no longer supports a `reviewers` option, so [`playwright-reviewers.yml`](../.github/workflows/playwright-reviewers.yml) requests the reviews instead. It runs on `pull_request` when a PR is opened or reopened, and its job only runs for PRs from `dependabot[bot]` on `dependabot/npm_and_yarn/playwright-*` branches. Dependabot `pull_request` runs get a read-only token, so the job raises it with `permissions: pull-requests: write`. It does not use `pull_request_target`, which GitHub blocks on public repositories by default.
 
 The reviewers are the comma-separated GitHub logins in the workflow's `REVIEWERS` env var, currently `JulesFiliot, jinhojang6`. Each login needs access to the repo.
 
