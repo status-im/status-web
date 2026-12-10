@@ -41,8 +41,9 @@ accounts again.
 
 ## Signing requests
 
-The approval popup shows the full requesting origin as the main site identity. The site-provided
-name and icon appear as secondary information.
+The approval popup shows the requesting hostname as the main site identity and the site-provided
+name as secondary information. Long origins are compacted with their beginning and end visible;
+select Show full origin to inspect the complete address.
 
 The approval popup shortens long values for readability: typed-data field names and values, signed
 domain values such as the domain name, and transaction data. Each shortened value has a "Show full

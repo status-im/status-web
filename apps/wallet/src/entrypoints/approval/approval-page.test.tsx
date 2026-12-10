@@ -231,7 +231,7 @@ it('asks a locked software wallet for the password', async () => {
   expect(mocks.passwordOpen).toBe(true)
 })
 
-it('shows the full origin ahead of the site-controlled name', async () => {
+it('keeps the requesting origin prominent and lets the user expand it', async () => {
   const longOrigin = `https://${'subdomain.'.repeat(15)}example.com`
   await open(
     approval({
@@ -242,26 +242,37 @@ it('shows the full origin ahead of the site-controlled name', async () => {
     }),
   )
 
-  const origin = [...container.querySelectorAll('p')].find(
-    element => element.textContent === longOrigin,
+  const hostname = new URL(longOrigin).host
+  const origin = [...container.querySelectorAll('p')].find(element =>
+    element.textContent?.includes('https://'),
+  )
+  const host = [...container.querySelectorAll('p')].find(
+    element => element.textContent === hostname,
   )
   const siteName = [...container.querySelectorAll('p')].find(element =>
     element.textContent?.includes('Site name (provided by site)'),
   )
 
-  if (!origin || !siteName)
+  if (!origin || !host || !siteName)
     throw new Error('Requesting site details are missing')
 
-  expect(origin.classList.contains('truncate')).toBe(false)
-  expect(origin.classList.contains('break-all')).toBe(true)
-  expect(origin.closest('.overflow-y-auto')).toBeNull()
+  expect(host.textContent).toBe(hostname)
+  expect(origin.textContent).not.toBe(longOrigin)
+  expect(origin.textContent).toContain('…')
   expect(siteName.textContent).toBe(
     'Site name (provided by site): Trusted Wallet',
   )
-  expect(siteName.querySelector('bdi')?.textContent).toBe('Trusted Wallet')
   expect(
-    origin.compareDocumentPosition(siteName) & Node.DOCUMENT_POSITION_FOLLOWING,
+    host.compareDocumentPosition(siteName) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
+
+  await pressButton('Show full origin')
+  expect(container.textContent).toContain(longOrigin)
+  expect(
+    [...container.querySelectorAll('button')].some(
+      element => element.textContent === 'Hide full origin',
+    ),
+  ).toBe(true)
 })
 
 it('lets the user inspect the complete signed typed-data value before approving', async () => {
