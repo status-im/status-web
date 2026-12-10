@@ -31,6 +31,11 @@ function truncateAddress(address: string): string {
   return `${address.slice(0, 6)}...${address.slice(-3)}`
 }
 
+function compactOrigin(origin: string): string {
+  if (origin.length <= 56) return origin
+  return `${origin.slice(0, 35)}…${origin.slice(-18)}`
+}
+
 export function ApprovalPage() {
   const [approval, setApproval] = useState<PendingApproval | null>(null)
   const [phase, setPhase] = useState<'loading' | 'ready' | 'unavailable'>(
@@ -40,6 +45,7 @@ export function ApprovalPage() {
   const [isSessionActive, setIsSessionActive] = useState(false)
   const [isUnlocking, setIsUnlocking] = useState(false)
   const [isHardwareSigning, setIsHardwareSigning] = useState(false)
+  const [isOriginExpanded, setIsOriginExpanded] = useState(false)
 
   // Approve stays inert briefly after the request (or the window) becomes
   // visible, so clicks started on the dApp page cannot land on it.
@@ -224,29 +230,44 @@ export function ApprovalPage() {
         />
       </div>
 
-      <p className="mb-2 text-13 font-medium text-neutral-50">dApp</p>
+      <p className="mb-2 text-13 font-medium text-neutral-50">
+        Requesting site
+      </p>
       <div className="mb-4 rounded-16 border border-neutral-10 p-3">
         <div className="flex items-center gap-3">
           <img
             src={approval.favicon}
             alt=""
-            className="size-8 rounded-8"
+            className="size-8 rounded-full"
             onError={e => {
               ;(e.target as HTMLImageElement).style.display = 'none'
             }}
           />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-15 font-semibold text-neutral-100">
-              {approval.title}
+            <p className="break-all text-15 font-semibold text-neutral-100">
+              {new URL(approval.origin).host}
             </p>
-            <p className="truncate text-13 text-neutral-50">
-              {approval.origin}
+            <p className="text-13 text-neutral-50">
+              Site name (provided by site): <bdi>{approval.title}</bdi>
             </p>
           </div>
         </div>
+        <p className="mt-2 break-all border-t border-neutral-10 pt-2 text-13 text-neutral-50">
+          {isOriginExpanded ? approval.origin : compactOrigin(approval.origin)}
+        </p>
+        {approval.origin.length > 56 && (
+          <button
+            type="button"
+            className="mt-2 text-11 font-medium text-customisation-blue-50 hover:underline"
+            aria-expanded={isOriginExpanded}
+            onClick={() => setIsOriginExpanded(!isOriginExpanded)}
+          >
+            {isOriginExpanded ? 'Hide full origin' : 'Show full origin'}
+          </button>
+        )}
       </div>
 
-      {/* Scrolls so a long payload cannot push Decline off the popup. */}
+      {/* Scrolls so long request details cannot push Decline off the popup. */}
       <div className="min-h-0 flex-1 overflow-y-auto">{view.content}</div>
 
       <div className="mt-auto grid grid-cols-2 gap-3 py-3">

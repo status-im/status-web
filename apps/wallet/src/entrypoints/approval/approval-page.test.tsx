@@ -256,6 +256,50 @@ it('asks a locked software wallet for the password', async () => {
   expect(mocks.passwordOpen).toBe(true)
 })
 
+it('keeps the requesting origin prominent and lets the user expand it', async () => {
+  const longOrigin = `https://${'subdomain.'.repeat(15)}example.com`
+  await open(
+    approval({
+      type: 'eth_requestAccounts',
+      walletType: 'hardware-qr',
+      origin: longOrigin,
+      title: 'Trusted Wallet',
+    }),
+  )
+
+  const hostname = new URL(longOrigin).host
+  const origin = [...container.querySelectorAll('p')].find(element =>
+    element.textContent?.includes('https://'),
+  )
+  const host = [...container.querySelectorAll('p')].find(
+    element => element.textContent === hostname,
+  )
+  const siteName = [...container.querySelectorAll('p')].find(element =>
+    element.textContent?.includes('Site name (provided by site)'),
+  )
+
+  if (!origin || !host || !siteName)
+    throw new Error('Requesting site details are missing')
+
+  expect(host.textContent).toBe(hostname)
+  expect(origin.textContent).not.toBe(longOrigin)
+  expect(origin.textContent).toContain('…')
+  expect(siteName.textContent).toBe(
+    'Site name (provided by site): Trusted Wallet',
+  )
+  expect(
+    host.compareDocumentPosition(siteName) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+
+  await pressButton('Show full origin')
+  expect(container.textContent).toContain(longOrigin)
+  expect(
+    [...container.querySelectorAll('button')].some(
+      element => element.textContent === 'Hide full origin',
+    ),
+  ).toBe(true)
+})
+
 it('lets the user inspect the complete signed typed-data value before approving', async () => {
   const fullValue = `recipient:${'a'.repeat(250)}:amount:999`
   await open(
