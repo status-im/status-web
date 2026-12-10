@@ -34,9 +34,6 @@ export const STATUS_MOBILE_F_DROID_URL =
   'https://f-droid.org/packages/im.status.ethereum'
 export const STATUS_MOBILE_APK_URL = '/api/download/android'
 
-export const STATUS_CONNECTOR_CHROME_URL =
-  'https://chromewebstore.google.com/detail/kahehnbpamjplefhpkhafinaodkkenpg'
-
 export const STATUS_PORTFOLIO_WALLET_CHROME_URL =
   'https://chromewebstore.google.com/detail/opkfeajbclhjdneghppfnfiannideafj'
 

@@ -17,7 +17,6 @@ import { ParallaxCircle } from '~website/_components/parallax-circle'
 
 import { HeroSection } from '../_components/hero-section'
 import { CenteredDiv } from './_components/centered-div'
-import { ConnectorSection } from './_components/connector-section'
 
 import type { ImageAlt, ImageType } from '~components/assets'
 import type { FeatureListProps } from '~website/_components/feature-list'
@@ -238,12 +237,6 @@ export default async function AppsPage() {
             featureList={DESKTOP_FEATURE_LIST}
           />
         </div>
-
-        {!isGetSite && (
-          <div className="container mb-40">
-            <ConnectorSection />
-          </div>
-        )}
       </Body>
     </>
   )
