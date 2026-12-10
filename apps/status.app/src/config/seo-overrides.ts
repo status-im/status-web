@@ -1230,7 +1230,7 @@ export const SEO_OVERRIDES: Record<string, SeoOverride> = {
       'Generate global deep links to expand decentralized user bases. Share custom routing URLs externally to funnel new members directly into group lobbies.',
   },
   '/help/wallet/connect-to-dapps-using-walletconnect': {
-    title: 'Connect to dApps Using WalletConnect Status Connector',
+    title: 'Connect to dApps Using WalletConnect in Status Wallet',
     description:
       'Bridge secure mobile assets to external desktop websites. Scan QR codes to authorize remote smart contract interactions without exposing private keys.',
   },
@@ -1278,16 +1278,6 @@ export const SEO_OVERRIDES: Record<string, SeoOverride> = {
     title: 'Enable Rich Link Previews in Encrypted Chat Clients',
     description:
       'Allow local clients to fetch website metadata automatically in App. Toggle this setting while understanding privacy trade-offs of pinging external servers.',
-  },
-  '/help/wallet/install-the-status-connector-extension': {
-    title: 'Install the Status Connector Extension Web3 Browser',
-    description:
-      'Bridge Status desktop web browsing securely to mobile applications. Learn how to approve external smart contract interactions via local push notifications.',
-  },
-  '/help/wallet/connect-to-dapps-using-status-connector': {
-    title: 'Connect to dApps Using Status Connector Web3 Wallet',
-    description:
-      'Link self-custody accounts to external websites securely. Authorize Web3 logins and sign blockchain transactions directly from the Status desktop browser.',
   },
   '/help/wallet/collectibles-your-quick-start-guide': {
     title: 'Collectibles Quick Start Guide for Ethereum Wallet',
