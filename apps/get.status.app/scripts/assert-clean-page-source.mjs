@@ -11,8 +11,6 @@ const filesToScan = [
   '../status.app/src/app/(website)/apps/_page.tsx',
   '../status.app/src/app/(website)/_components/footer/index.tsx',
   '../status.app/src/app/(website)/_components/hands-section.tsx',
-  '../status.app/src/app/(website)/_components/download-connector.tsx',
-  '../status.app/src/app/(website)/_components/download-connector-dialog.tsx',
 ].map(file => resolve(appRoot, file))
 
 const blockedPatterns = [

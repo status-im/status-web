@@ -27,8 +27,6 @@ import {
   startLatestDownload,
 } from '~website/_lib/download-latest'
 
-import { DownloadConnectorDialog } from './download-connector-dialog'
-
 import type { DropdownButton } from '@status-im/components'
 
 type ButtonProps = React.ComponentProps<typeof DropdownButton>
@@ -180,7 +178,23 @@ const LinuxDownloadButton = (props: DownloadButtonProps) => {
 
   if (iconOnly) {
     return (
-      <DownloadConnectorDialog>
+      <Button
+        {...buttonProps}
+        href={
+          isGetSite
+            ? STATUS_RELEASES_LATEST_URL
+            : STATUS_DESKTOP_DOWNLOAD_URL_LINUX
+        }
+        icon={<LinuxIcon />}
+        aria-label={t('downloadForLinux')}
+        onClick={handleClick}
+      />
+    )
+  }
+
+  return (
+    <>
+      <div className="hidden macos:contents windows:contents ios:contents android:contents">
         <Button
           {...buttonProps}
           href={
@@ -192,42 +206,20 @@ const LinuxDownloadButton = (props: DownloadButtonProps) => {
           aria-label={t('downloadForLinux')}
           onClick={handleClick}
         />
-      </DownloadConnectorDialog>
-    )
-  }
-
-  return (
-    <>
-      <div className="hidden macos:contents windows:contents ios:contents android:contents">
-        <DownloadConnectorDialog>
-          <Button
-            {...buttonProps}
-            href={
-              isGetSite
-                ? STATUS_RELEASES_LATEST_URL
-                : STATUS_DESKTOP_DOWNLOAD_URL_LINUX
-            }
-            icon={<LinuxIcon />}
-            aria-label={t('downloadForLinux')}
-            onClick={handleClick}
-          />
-        </DownloadConnectorDialog>
       </div>
       <div className="hidden linux:hidden xl:linux:block">
-        <DownloadConnectorDialog>
-          <Button
-            {...buttonProps}
-            href={
-              isGetSite
-                ? STATUS_RELEASES_LATEST_URL
-                : STATUS_DESKTOP_DOWNLOAD_URL_LINUX
-            }
-            iconBefore={<LinuxIcon />}
-            onClick={handleClick}
-          >
-            {t('downloadForLinux')}
-          </Button>
-        </DownloadConnectorDialog>
+        <Button
+          {...buttonProps}
+          href={
+            isGetSite
+              ? STATUS_RELEASES_LATEST_URL
+              : STATUS_DESKTOP_DOWNLOAD_URL_LINUX
+          }
+          iconBefore={<LinuxIcon />}
+          onClick={handleClick}
+        >
+          {t('downloadForLinux')}
+        </Button>
       </div>
     </>
   )
@@ -254,7 +246,23 @@ const WindowsDownloadButton = (props: DownloadButtonProps) => {
 
   if (iconOnly) {
     return (
-      <DownloadConnectorDialog>
+      <Button
+        {...buttonProps}
+        href={
+          isGetSite
+            ? STATUS_RELEASES_LATEST_URL
+            : STATUS_DESKTOP_DOWNLOAD_URL_WINDOWS
+        }
+        icon={<WindowsIcon />}
+        aria-label={t('downloadForWindows')}
+        onClick={handleClick}
+      />
+    )
+  }
+
+  return (
+    <>
+      <div className="block macos:contents linux:contents ios:contents unknown:contents xl:hidden">
         <Button
           {...buttonProps}
           href={
@@ -266,42 +274,20 @@ const WindowsDownloadButton = (props: DownloadButtonProps) => {
           aria-label={t('downloadForWindows')}
           onClick={handleClick}
         />
-      </DownloadConnectorDialog>
-    )
-  }
-
-  return (
-    <>
-      <div className="block macos:contents linux:contents ios:contents unknown:contents xl:hidden">
-        <DownloadConnectorDialog>
-          <Button
-            {...buttonProps}
-            href={
-              isGetSite
-                ? STATUS_RELEASES_LATEST_URL
-                : STATUS_DESKTOP_DOWNLOAD_URL_WINDOWS
-            }
-            icon={<WindowsIcon />}
-            aria-label={t('downloadForWindows')}
-            onClick={handleClick}
-          />
-        </DownloadConnectorDialog>
       </div>
       <div className="hidden windows:hidden xl:windows:block">
-        <DownloadConnectorDialog>
-          <Button
-            {...buttonProps}
-            href={
-              isGetSite
-                ? STATUS_RELEASES_LATEST_URL
-                : STATUS_DESKTOP_DOWNLOAD_URL_WINDOWS
-            }
-            iconBefore={<WindowsIcon />}
-            onClick={handleClick}
-          >
-            {t('downloadForWindows')}
-          </Button>
-        </DownloadConnectorDialog>
+        <Button
+          {...buttonProps}
+          href={
+            isGetSite
+              ? STATUS_RELEASES_LATEST_URL
+              : STATUS_DESKTOP_DOWNLOAD_URL_WINDOWS
+          }
+          iconBefore={<WindowsIcon />}
+          onClick={handleClick}
+        >
+          {t('downloadForWindows')}
+        </Button>
       </div>
     </>
   )
@@ -328,7 +314,23 @@ const MacOSDownloadButton = (props: DownloadButtonProps) => {
 
   if (iconOnly) {
     return (
-      <DownloadConnectorDialog>
+      <Button
+        {...buttonProps}
+        href={
+          isGetSite
+            ? STATUS_RELEASES_LATEST_URL
+            : STATUS_DESKTOP_DOWNLOAD_URL_MACOS_SILICON
+        }
+        icon={<AppleIcon />}
+        aria-label={t('downloadForMacOS')}
+        onClick={handleClick}
+      />
+    )
+  }
+
+  return (
+    <>
+      <div className="block windows:contents linux:contents ios:contents android:contents unknown:contents xl:hidden">
         <Button
           {...buttonProps}
           href={
@@ -340,42 +342,20 @@ const MacOSDownloadButton = (props: DownloadButtonProps) => {
           aria-label={t('downloadForMacOS')}
           onClick={handleClick}
         />
-      </DownloadConnectorDialog>
-    )
-  }
-
-  return (
-    <>
-      <div className="block windows:contents linux:contents ios:contents android:contents unknown:contents xl:hidden">
-        <DownloadConnectorDialog>
-          <Button
-            {...buttonProps}
-            href={
-              isGetSite
-                ? STATUS_RELEASES_LATEST_URL
-                : STATUS_DESKTOP_DOWNLOAD_URL_MACOS_SILICON
-            }
-            icon={<AppleIcon />}
-            aria-label={t('downloadForMacOS')}
-            onClick={handleClick}
-          />
-        </DownloadConnectorDialog>
       </div>
       <div className="hidden macos:hidden xl:macos:block">
-        <DownloadConnectorDialog>
-          <Button
-            {...buttonProps}
-            href={
-              isGetSite
-                ? STATUS_RELEASES_LATEST_URL
-                : STATUS_DESKTOP_DOWNLOAD_URL_MACOS_SILICON
-            }
-            iconBefore={<AppleIcon />}
-            onClick={handleClick}
-          >
-            {t('downloadForMacOS')}
-          </Button>
-        </DownloadConnectorDialog>
+        <Button
+          {...buttonProps}
+          href={
+            isGetSite
+              ? STATUS_RELEASES_LATEST_URL
+              : STATUS_DESKTOP_DOWNLOAD_URL_MACOS_SILICON
+          }
+          iconBefore={<AppleIcon />}
+          onClick={handleClick}
+        >
+          {t('downloadForMacOS')}
+        </Button>
       </div>
     </>
   )

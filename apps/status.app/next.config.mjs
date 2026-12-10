@@ -278,6 +278,16 @@ let config = {
         destination: '/help/keycard/if-you-can-t-unblock-your-keycard',
         statusCode: 301,
       },
+      {
+        source: '/help/wallet/install-the-status-connector-extension',
+        destination: '/help/wallet/connect-to-dapps-using-walletconnect',
+        statusCode: 301,
+      },
+      {
+        source: '/help/wallet/connect-to-dapps-using-status-connector',
+        destination: '/help/wallet/connect-to-dapps-using-walletconnect',
+        statusCode: 301,
+      },
       // Page 1 of an archive is the archive root, so `/page/1` would be a
       // second URL for the same listing. The locale-prefixed forms are listed
       // too: `localePrefix: 'as-needed'` strips `/en` today, but only while

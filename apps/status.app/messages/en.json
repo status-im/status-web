@@ -119,11 +119,6 @@
     "downloadApk": "Download APK file",
     "scanQrTitle": "Scan QR to download",
     "scanQrDescription": "Download our app directly to your phone.",
-    "connectorThanks": "Thanks for downloading!\u00a0\ud83c\udf89",
-    "connectorTitle": "Want to improve your Status experience?",
-    "connectorDescription": "Connect to your favourite dapps with the Status Wallet Connector browser extension.",
-    "connectorDocsQuestion": "Want to learn how it works?",
-    "connectorDocsLink": "Check out our docs",
     "close": "Close"
   },
   "features": {
@@ -204,9 +199,6 @@
     "p2pDescription": "By running Status Desktop you contribute to keeping Status' Waku p2p messaging network decentralised.",
     "fullSuiteTitle": "Full suite of features",
     "fullSuiteDescription": "Status Desktop contains the full suite of Status features - everything you can do in Status Mobile and more.",
-    "connectorTag": "Status Wallet Connector",
-    "connectorTitle": "Connect Status to your favourite dapps",
-    "connectorDescription": "Safely explore dapps with our browser extension while keeping your keys secure inside Status.",
     "mobileWalletScreenshotAlt": "Mobile app screenshot showing the wallet feature included in the Status app",
     "mobileMessengerScreenshotAlt": "Mobile app screenshot showing the messenger feature included in the Status app",
     "mobileCommunityScreenshotAlt": "Mobile app screenshot showing the community feature included in the Status app",
