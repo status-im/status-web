@@ -11,7 +11,10 @@ type VotesCountState = {
 const INITIAL_STATE: VotesCountState = { count: undefined, hasError: false }
 
 /** Reads how many votes the contract stored for a featured voting, without loading the votes themselves. */
-export function useFeaturedVotesCount(votingId: BigNumber | undefined, evaluatingPos: number | undefined) {
+export function useFeaturedVotesCount(
+  votingId: BigNumber | undefined,
+  evaluatingPos: number | undefined,
+) {
   const { library } = useEthers()
   const { featuredVotingContract } = useContracts()
   const [state, setState] = useState<VotesCountState>(INITIAL_STATE)
@@ -27,16 +30,29 @@ export function useFeaturedVotesCount(votingId: BigNumber | undefined, evaluatin
     let isCancelled = false
     setState(INITIAL_STATE)
 
-    featuredVotingContract
-      .connect(library)
-      .getVotesCountByVotingId(votingId)
-      .then((count: BigNumber) => {
+    const contract = featuredVotingContract.connect(library)
+    // Contracts deployed before getVotesCountByVotingId existed revert on it; count the stored votes instead.
+    const readCount = (): Promise<number> =>
+      contract
+        .getVotesCountByVotingId(votingId)
+        .then((count: BigNumber) => count.toNumber())
+        .catch(() =>
+          contract
+            .getVotesByVotingId(votingId)
+            .then((votes: unknown[]) => votes.length),
+        )
+
+    readCount()
+      .then(count => {
         if (!isCancelled) {
-          setState({ count: count.toNumber(), hasError: false })
+          setState({ count, hasError: false })
         }
       })
       .catch((error: unknown) => {
-        console.error('Failed to read featured votes count', { votingId: votingIdKey, error })
+        console.error('Failed to read featured votes count', {
+          votingId: votingIdKey,
+          error,
+        })
         if (!isCancelled) {
           setState({ count: undefined, hasError: true })
         }
@@ -47,7 +63,7 @@ export function useFeaturedVotesCount(votingId: BigNumber | undefined, evaluatin
     }
   }, [votingIdKey, evaluatingPos, library, featuredVotingContract, attempt])
 
-  const retry = useCallback(() => setAttempt((current) => current + 1), [])
+  const retry = useCallback(() => setAttempt(current => current + 1), [])
 
   return { ...state, retry }
 }

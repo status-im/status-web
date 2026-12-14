@@ -1,8 +1,15 @@
 import { useCallback } from 'react'
 import { useEthers } from '@usedapp/core'
 import { config } from '../config'
-import { mapFeaturesVotes, receiveWakuFeature } from '../helpers/receiveWakuFeature'
-import { selectUnrecordedVotes } from '../helpers/selectUnrecordedVotes'
+import {
+  mapFeaturesVotes,
+  receiveWakuFeature,
+} from '../helpers/receiveWakuFeature'
+import {
+  createIsVoteRecorded,
+  RecordedVote,
+  selectUnrecordedVotes,
+} from '../helpers/selectUnrecordedVotes'
 import { useFeaturedVotes } from '../providers/featuredVotes/provider'
 import { useWaku } from '../providers/waku/provider'
 import { useContracts } from './useContracts'
@@ -21,14 +28,21 @@ export function useNextFeaturedBatch() {
       return []
     }
 
-    const { votesToSend } = await receiveWakuFeature(waku, config.wakuConfig.wakuFeatureTopic, activeVoting)
+    const { votesToSend } = await receiveWakuFeature(
+      waku,
+      config.wakuConfig.wakuFeatureTopic,
+      activeVoting,
+    )
     const votes = mapFeaturesVotes(votesToSend, getTypedFeatureVote)
     const contract = featuredVotingContract.connect(library)
 
-    return selectUnrecordedVotes(
-      votes,
-      (voter, community) => contract.isVoteRecorded(activeVoting.id, community, voter),
-      config.votesLimit,
+    const isVoteRecorded = createIsVoteRecorded(
+      (voter, community) =>
+        contract.isVoteRecorded(activeVoting.id, community, voter),
+      async (): Promise<RecordedVote[]> =>
+        contract.getVotesByVotingId(activeVoting.id),
     )
+
+    return selectUnrecordedVotes(votes, isVoteRecorded, config.votesLimit)
   }, [activeVoting, library, waku, featuredVotingContract, getTypedFeatureVote])
 }
