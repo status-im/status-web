@@ -15,20 +15,15 @@ import { useContractFunction } from '@usedapp/core'
 import { useContracts } from '../hooks/useContracts'
 import { useFeaturedVotes } from '../providers/featuredVotes/provider'
 import { useFeaturedVotingState } from '../hooks/useFeaturedVotingState'
-import { config } from '../config'
 import { ConnectionNetwork } from '../components/ConnectionNetwork'
 import { ProposeButton } from './VotesMobile'
 import { useFeaturedBatches } from '../hooks/useFeaturedBatches'
-import { mapFeaturesVotes, receiveWakuFeature } from '../helpers/receiveWakuFeature'
-import { useTypedFeatureVote } from '../hooks/useTypedFeatureVote'
-import { useWaku } from '../providers/waku/provider'
+import { useNextFeaturedBatch } from '../hooks/useNextFeaturedBatch'
 import { useAccount } from '../hooks/useAccount'
 
 export function DirectoryMobile() {
   const { isActive } = useAccount()
   const { featuredVotingContract } = useContracts()
-  const { getTypedFeatureVote } = useTypedFeatureVote()
-  const { waku } = useWaku()
 
   const { activeVoting } = useFeaturedVotes()
   const featuredVotingState = useFeaturedVotingState(activeVoting)
@@ -40,7 +35,8 @@ export function DirectoryMobile() {
   const [communities, publicKeys] = useDirectoryCommunities(filterKeyword, sortedBy)
   const history = useHistory()
 
-  const { verification, finalization } = useFeaturedBatches()
+  const { verification, finalization, finalizationCount } = useFeaturedBatches()
+  const loadNextFeaturedBatch = useNextFeaturedBatch()
 
   useEffect(() => {
     if (finalizeVoting.state.status === 'Success' || castVotes.state.status === 'Success') {
@@ -96,19 +92,14 @@ export function DirectoryMobile() {
           {isActive && featuredVotingState === 'verification' && (
             <ProposeButton
               onClick={async () => {
-                const { votesToSend } = await receiveWakuFeature(
-                  waku,
-                  config.wakuConfig.wakuFeatureTopic,
-                  activeVoting!,
-                )
-                const votes = mapFeaturesVotes(votesToSend, getTypedFeatureVote)
-
-                const batchedVotes = votes.slice(
-                  verification.batchDoneCount * config.votesLimit,
-                  verification.batchDoneCount * config.votesLimit + verification.limit,
-                )
-
-                await castVotes.send(batchedVotes)
+                try {
+                  const batchedVotes = await loadNextFeaturedBatch()
+                  if (batchedVotes.length > 0) {
+                    await castVotes.send(batchedVotes)
+                  }
+                } catch (error) {
+                  console.error('Failed to verify featured votes', error)
+                }
               }}
             >
               Verify Weekly featured{' '}
@@ -128,6 +119,9 @@ export function DirectoryMobile() {
                 </>
               )}
             </ProposeButton>
+          )}
+          {isActive && featuredVotingState === 'ended' && finalizationCount.hasError && (
+            <ProposeButton onClick={finalizationCount.retry}>Could not load votes. Retry</ProposeButton>
           )}
         </>
       </Voting>

@@ -260,6 +260,14 @@ contract FeaturedVotingContract is Ownable2Step {
         return votesByVotingID[votingID];
     }
 
+    function getVotesCountByVotingId(uint256 votingID) public view returns (uint256) {
+        return votesByVotingID[votingID].length;
+    }
+
+    function isVoteRecorded(uint256 votingID, bytes calldata community, address voter) public view returns (bool) {
+        return votersByCommunityByVotingID[votingID][community][voter];
+    }
+
     function _min(uint256 a, uint256 b) private pure returns (uint256) {
         return a < b ? a : b;
     }

@@ -1,30 +1,24 @@
-import { useContractCall } from '@usedapp/core'
 import { config } from '../config'
 import { useFeaturedVotes } from '../providers/featuredVotes/provider'
-import { useContracts } from './useContracts'
+import { useFeaturedVotesCount } from './useFeaturedVotesCount'
 
 export const useFeaturedBatches = () => {
   const { activeVoting, votes } = useFeaturedVotes()
-  const { featuredVotingContract } = useContracts()
-  const [onChainVotes] =
-    useContractCall(
-      activeVoting && {
-        abi: featuredVotingContract.interface,
-        address: featuredVotingContract.address,
-        method: 'getVotesByVotingId',
-        args: [activeVoting.id],
-      },
-    ) ?? []
+  const votesCountRead = useFeaturedVotesCount(activeVoting?.id, activeVoting?.evaluatingPos)
+  const finalizationCount = {
+    hasError: votesCountRead.hasError,
+    retry: votesCountRead.retry,
+  }
 
   if (!activeVoting) {
     return {
       verification: {
-        limit: 1,
         batchCount: 1,
         batchDoneCount: 0,
         beingEvaluated: false,
       },
       finalization: null,
+      finalizationCount,
     }
   }
 
@@ -40,16 +34,14 @@ export const useFeaturedBatches = () => {
   const currentPosition = activeVoting.evaluatingPos
   const unverifiedVotesCount = votesCount - currentPosition + 1
   const verificationBatchCount = Math.ceil(votesCount / config.votesLimit)
-  const verificationLimit = beingEvaluated && unverifiedVotesCount === 0 ? votesCount : unverifiedVotesCount
 
   // The first finalization call recounts all stored votes, including the vote that started the round.
-  const onChainVotesCount = onChainVotes?.length ?? 0
+  const onChainVotesCount = votesCountRead.count ?? 0
   const remainingVotes = onChainVotesCount - (finalized ? currentPosition : 0)
   const finalizationBatchCount = Math.ceil(onChainVotesCount / config.votesLimit)
 
   return {
     verification: {
-      limit: Math.min(verificationLimit, config.votesLimit),
       batchCount: verificationBatchCount,
       batchDoneCount: verificationBatchCount - Math.ceil(unverifiedVotesCount / config.votesLimit),
       beingEvaluated,
@@ -62,5 +54,6 @@ export const useFeaturedBatches = () => {
             batchDoneCount: finalizationBatchCount - Math.ceil(remainingVotes / config.votesLimit),
           }
         : null,
+    finalizationCount,
   }
 }

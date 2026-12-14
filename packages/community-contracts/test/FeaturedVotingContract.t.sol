@@ -1033,3 +1033,63 @@ contract CandidateLimitsTest is FeaturedVotingContractTest {
         assertGt(directoryContract.getFeaturedCommunities().length, 0);
     }
 }
+
+contract VoteLookupTest is FeaturedVotingContractTest {
+    function setUp() public virtual override {
+        FeaturedVotingContractTest.setUp();
+    }
+
+    function test_GetVotesCountAndIsVoteRecorded() public {
+        vm.startPrank(votingContract);
+        directoryContract.addCommunity(communityIDs[0]);
+        directoryContract.addCommunity(communityIDs[1]);
+        vm.stopPrank();
+
+        assertEq(featuredVotingContract.getVotesCountByVotingId(1), 0);
+
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(communityIDs[0], 100);
+
+        _ensureVoteTokens(alice, 100);
+        FeaturedVotingContract.SignedVote[] memory votes = new FeaturedVotingContract.SignedVote[](1);
+        votes[0] = _createSignedVote(alicesKey, alice, communityIDs[1], 100, block.timestamp);
+        featuredVotingContract.castVotes(votes);
+
+        assertEq(featuredVotingContract.getVotesCountByVotingId(1), 2);
+        assertTrue(featuredVotingContract.isVoteRecorded(1, communityIDs[0], bob));
+        assertTrue(featuredVotingContract.isVoteRecorded(1, communityIDs[1], alice));
+        assertFalse(featuredVotingContract.isVoteRecorded(1, communityIDs[0], alice));
+        assertFalse(featuredVotingContract.isVoteRecorded(2, communityIDs[1], alice));
+    }
+
+    function test_CastVotes_OutOfOrderBallotsAreAllRecorded() public {
+        vm.startPrank(votingContract);
+        directoryContract.addCommunity(communityIDs[0]);
+        directoryContract.addCommunity(communityIDs[1]);
+        vm.stopPrank();
+
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(communityIDs[0], 100);
+
+        _ensureVoteTokens(alice, 200);
+        FeaturedVotingContract.SignedVote memory earlier =
+            _createSignedVote(alicesKey, alice, communityIDs[0], 100, block.timestamp);
+        FeaturedVotingContract.SignedVote memory later =
+            _createSignedVote(alicesKey, alice, communityIDs[1], 100, block.timestamp);
+
+        // Another wallet submits the later ballot first.
+        FeaturedVotingContract.SignedVote[] memory batch = new FeaturedVotingContract.SignedVote[](1);
+        batch[0] = later;
+        featuredVotingContract.castVotes(batch);
+
+        // A client that skips recorded ballots then submits the earlier one instead of resending the later one.
+        assertTrue(featuredVotingContract.isVoteRecorded(1, communityIDs[1], alice));
+        assertFalse(featuredVotingContract.isVoteRecorded(1, communityIDs[0], alice));
+        batch[0] = earlier;
+        vm.expectEmit(false, false, false, true);
+        emit VoteCast(communityIDs[0], alice);
+        featuredVotingContract.castVotes(batch);
+
+        assertEq(featuredVotingContract.getVotesCountByVotingId(1), 3);
+    }
+}

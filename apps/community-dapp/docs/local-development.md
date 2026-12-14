@@ -92,4 +92,4 @@ pnpm --filter @status-im/community-dapp run dev
 
 ## 6. Finalize a weekly featured vote
 
-Use **Verify Weekly featured** during the verification period to submit signed votes from Waku. After that period, use **Finalize Weekly featured** until all batches finish. Finalization reads the votes recorded by the contract, including the vote that started the round. Once the final batch completes, an eligible community can start the next round.
+Use **Verify Weekly featured** during the verification period to submit signed votes from Waku. Each click sends the next votes the contract has not recorded yet, checked with `isVoteRecorded`, so a batch someone else submitted out of order is skipped. After that period, use **Finalize Weekly featured** until all batches finish. Finalization counts the votes recorded by the contract with `getVotesCountByVotingId`, including the vote that started the round. If that read fails, a retry button replaces the finalize button. Once the final batch completes, an eligible community can start the next round.

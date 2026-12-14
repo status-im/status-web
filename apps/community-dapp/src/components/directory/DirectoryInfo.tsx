@@ -6,24 +6,20 @@ import { ProposeButton } from '../Button'
 import { useFeaturedVotes } from '../../providers/featuredVotes/provider'
 import { useFeaturedVotingState } from '../../hooks/useFeaturedVotingState'
 import { useContracts } from '../../hooks/useContracts'
-import { useWaku } from '../../providers/waku/provider'
-import { mapFeaturesVotes, receiveWakuFeature } from '../../helpers/receiveWakuFeature'
-import { config } from '../../config'
-import { useTypedFeatureVote } from '../../hooks/useTypedFeatureVote'
 import { useFeaturedBatches } from '../../hooks/useFeaturedBatches'
+import { useNextFeaturedBatch } from '../../hooks/useNextFeaturedBatch'
 import { useAccount } from '../../hooks/useAccount'
 
 export function DirectoryInfo() {
   const { isActive } = useAccount()
   const { featuredVotingContract } = useContracts()
-  const { getTypedFeatureVote } = useTypedFeatureVote()
-  const { waku } = useWaku()
+  const loadNextFeaturedBatch = useNextFeaturedBatch()
   const { activeVoting } = useFeaturedVotes()
   const featuredVotingState = useFeaturedVotingState(activeVoting)
   const castVotes = useContractFunction(featuredVotingContract, 'castVotes')
   const finalizeVoting = useContractFunction(featuredVotingContract, 'finalizeVoting')
   const [loading, setLoading] = useState(false)
-  const { verification, finalization } = useFeaturedBatches()
+  const { verification, finalization, finalizationCount } = useFeaturedBatches()
 
   useEffect(() => {
     if (finalizeVoting.state.status === 'Success' || castVotes.state.status === 'Success') {
@@ -58,16 +54,16 @@ export function DirectoryInfo() {
         <ProposeButton
           onClick={async () => {
             setLoading(true)
-            const { votesToSend } = await receiveWakuFeature(waku, config.wakuConfig.wakuFeatureTopic, activeVoting!)
-            const votes = mapFeaturesVotes(votesToSend, getTypedFeatureVote)
-
-            const batchedVotes = votes.slice(
-              verification.batchDoneCount * config.votesLimit,
-              verification.batchDoneCount * config.votesLimit + verification.limit,
-            )
-
-            await castVotes.send(batchedVotes)
-            setLoading(false)
+            try {
+              const batchedVotes = await loadNextFeaturedBatch()
+              if (batchedVotes.length > 0) {
+                await castVotes.send(batchedVotes)
+              }
+            } catch (error) {
+              console.error('Failed to verify featured votes', error)
+            } finally {
+              setLoading(false)
+            }
           }}
         >
           {loading ? (
@@ -93,6 +89,9 @@ export function DirectoryInfo() {
             </>
           )}
         </ProposeButton>
+      )}
+      {isActive && featuredVotingState === 'ended' && finalizationCount.hasError && (
+        <ProposeButton onClick={finalizationCount.retry}>Could not load votes. Retry</ProposeButton>
       )}
     </InfoWrap>
   )
