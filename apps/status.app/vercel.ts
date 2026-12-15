@@ -20,7 +20,7 @@ export const config = {
     },
   },
   ignoreCommand:
-    'case "$VERCEL_GIT_COMMIT_REF" in develop|master) exit 1 ;; esac; git diff --quiet HEAD^ HEAD ../../{patches,package.json,turbo.json} ../../packages/{colors,icons,components,status-js} ./',
+    'case "$VERCEL_GIT_COMMIT_REF" in develop|master) exit 1 ;; esac; git diff --quiet $(git rev-parse -q --verify HEAD^2 || echo HEAD^) HEAD ../../{patches,package.json,turbo.json} ../../packages/{colors,icons,components,status-js} ./',
   installCommand:
     'pnpm install --dir ../../ --frozen-lockfile --filter status.app...',
   buildCommand: 'turbo run build --cwd ../../ --filter=./apps/status.app...',
