@@ -9,7 +9,7 @@
       "**/*-no-deploy": false
     }
   },
-  "ignoreCommand": "case \"$VERCEL_GIT_COMMIT_REF\" in develop|master) exit 1 ;; esac; git diff --quiet HEAD^ HEAD ../../{patches,package.json,turbo.json} ../../packages/{status-js,community-contracts} ./",
+  "ignoreCommand": "case \"$VERCEL_GIT_COMMIT_REF\" in develop|master) exit 1 ;; esac; git diff --quiet $(git rev-parse -q --verify HEAD^2 || echo HEAD^) HEAD ../../{patches,package.json,turbo.json} ../../packages/{status-js,community-contracts} ./",
   "installCommand": "pnpm install --ignore-scripts",
   "buildCommand": "bash scripts/vercel-build.sh",
   "outputDirectory": "dist",
