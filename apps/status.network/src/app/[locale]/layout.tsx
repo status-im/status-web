@@ -13,7 +13,7 @@ import { jsonLD, JSONLDScript } from '../_utils/json-ld'
 
 const inter = Inter({
   variable: '--font-inter',
-  weight: ['200', '300', '400', '500'],
+  weight: ['200', '300', '400', '500', '600', '700'],
   subsets: ['latin'],
   preload: true,
 })
@@ -132,7 +132,7 @@ export default async function LocaleLayout({ children, params }: Props) {
         <Analytics />
         <Script
           strategy="afterInteractive"
-          src="https://umami.bi.status.im/script.js"
+          src="https://analytic.status.im/script.js"
           data-website-id="0746c5dc-8cd3-45a4-9606-6bcf9adf248e"
           data-domains="status.network"
           async

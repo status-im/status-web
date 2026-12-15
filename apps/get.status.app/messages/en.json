@@ -69,10 +69,6 @@
     "downloadApk": "Download APK file",
     "scanQrTitle": "Scan QR to download",
     "scanQrDescription": "Point your camera at the code to install Status straight to your phone.",
-    "connectorThanks": "Thanks for downloading! 🎉",
-    "connectorTitle": "Want to improve your Status experience?",
-    "connectorDocsQuestion": "Want to learn how it works?",
-    "connectorDocsLink": "Check out our docs",
     "close": "Close"
   },
   "features": {
