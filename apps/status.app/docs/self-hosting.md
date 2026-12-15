@@ -41,13 +41,80 @@ repository to ask, and otherwise fails the build. Failing is deliberate: an empt
 compiles fine and ships a `/specs` hub whose every detail URL 404s, which is how the specs section
 once went down in production.
 
-## Building while Ghost is down
+## What the build runs
 
-The build runs
+`pnpm --filter status.app build` runs `build:prepare` and then `next build`, which uses Turbopack.
+`build:prepare` runs these steps in order:
+
+1. [`scripts/generate-blog-maintenance.ts`](../scripts/generate-blog-maintenance.ts).
+2. `build:content`, which runs `scripts/ensure-specs-content.mjs` and then Contentlayer once.
+3. `lint:remark` and `lint:next`.
+4. `generate:blog-search`, which writes `public/blog-search-index.json`.
+
+Contentlayer runs as its own step because `next-contentlayer2` only hooks into webpack, so
+`next.config.mjs` no longer loads it as a plugin.
+
+`pnpm --filter status.app build:webpack` runs the same `build:prepare` and then
+`next build --webpack`. It is a fallback we keep for one release.
+
+Client bundles resolve Node-only modules (`fs`, `tls`, `net`, `child_process` and
+`@achingbrain/nat-port-mapper`, pulled in by `google-spreadsheet`) to
+[`src/empty-module.ts`](../src/empty-module.ts) through `turbopack.resolveAlias`. The `webpack()`
+callback in `next.config.mjs` mirrors those aliases for `build:webpack`.
+
+The blog search code reads `public/blog-search-index.json` through a path Turbopack cannot trace, so
+the read opts out of tracing and `next.config.mjs` lists the file in `outputFileTracingIncludes` for
+`/api/blog/search` and the blog routes. That keeps the index in the standalone output for those
+routes.
+
+## Locale routing
+
+The [locale middleware](../src/middleware.ts) rewrites an unprefixed URL such as `/x` to `/en/x`,
+so readers only ever get the `[locale]` copy of a localized page. Localized pages therefore exist as
+routes only under `src/app/[locale]`. `src/app/(website)` keeps their implementations in
+`_page.tsx` files, which the `[locale]` pages re-export, and `next build` no longer compiles or
+prerenders an unprefixed copy of each page.
+
+The root blog article, author, tag and maintenance routes under
+[`src/app/(website)/blog`](<../src/app/(website)/blog>) stay, because the middleware serves those
+URLs unprefixed. A path the middleware matcher skips is not rewritten to `/en`, so it returns 404
+unless it has its own route.
+
+## Blog maintenance
+
+The blog is enabled by default. Set `BLOG_MAINTENANCE_MODE=1` and rebuild to enable
+the emergency maintenance mode. In that mode, the build prerenders [the blog landing page](<../src/app/(website)/blog/_page.tsx>)
+with the maintenance notice and builds an empty blog search index. The
+[maintenance script](../scripts/generate-blog-maintenance.ts) runs as the first step of
+`build:prepare`, and writes the shared notice to `public/blog-maintenance.html`. The
+[Vercel route](../vercel.ts) serves that static file
+with HTTP 503 at article, author archive, category archive and paginated URLs before Next.js
+middleware runs. Middleware serves the same notice on self-hosted deployments. The sitemap
+keeps existing article URLs using a
+[committed snapshot](../src/app/_data/blog-sitemap-snapshot.json). It combines the
+[October 6, 2026 public sitemap][blog-sitemap-archive] and the additional public post
+from the [November 5, 2026 production search index][blog-sitemap-index].
+
+To exit maintenance mode, remove `BLOG_MAINTENANCE_MODE` or set it to `0` in the deployment
+environment and rebuild. Any value other than `1` leaves the blog enabled. This re-enables the
+Ghost-powered blog, search index and article entries in the sitemap. The flag is evaluated at
+build time and included in the Turborepo cache key.
+
+[blog-sitemap-archive]: https://web.archive.org/web/20261006194959id_/https://status.app/sitemap.xml
+[blog-sitemap-index]: https://status-website-eenm08ld5-status-im-web.vercel.app/blog-search-index.json
+
+## Building the live blog
+
+When maintenance mode is disabled, the build runs
 [`scripts/generate-blog-search-index.ts`](../scripts/generate-blog-search-index.ts), which fails
 with "Cannot generate an empty blog search index" when Ghost returns no posts. During a Ghost outage
 that blocks every build, including one you need for an unrelated fix such as rotating
 `GITHUB_TOKEN`.
+
+Ghost caps bulk responses at 100 posts. The Ghost client sends every `limit=all` request as
+`limit=100`, including the first one, and follows Ghost's pagination until the last page, so the
+search index, sitemap and archives keep every post. If a later page cannot be fetched, the whole
+request fails.
 
 Set `ALLOW_EMPTY_BLOG_SEARCH_INDEX=1` for the build to get past it:
 
@@ -56,8 +123,9 @@ ALLOW_EMPTY_BLOG_SEARCH_INDEX=1 pnpm --filter status.app build
 ```
 
 With the flag set, the script logs a warning and writes an empty `public/blog-search-index.json`
-instead of throwing. Blog search returns no results until the next build with Ghost back up. The
-homepage hides its blog section when Ghost returns no posts.
+instead of throwing. Until the next build with Ghost back up, blog search returns no results, the
+main blog listing shows no posts and its numbered pages (`/blog/page/<n>`) return 404, because they
+all read that index. The homepage hides its blog section when Ghost returns no posts.
 
 `turbo.json` lists `ALLOW_EMPTY_BLOG_SEARCH_INDEX` in the `status.app#build` hash, so a build
 without the flag does not reuse a cached empty index.
@@ -65,16 +133,26 @@ without the flag does not reuse a cached empty index.
 This change did not touch the `Dockerfile` or the `build:docker` script, so check that they pass
 `ALLOW_EMPTY_BLOG_SEARCH_INDEX` into `docker build` before you rely on it for an image build.
 
-## Serving requests while Ghost is down
+## Live blog fallback
 
-The [Ghost client](<../src/app/(website)/_lib/ghost/client.ts>) gives server-side requests three
-seconds and bulk requests (including the search index build) ten seconds. Browser fetches keep
-their existing behavior.
+With maintenance mode disabled, the [Ghost client](<../src/app/(website)/_lib/ghost/client.ts>) gives server-side requests three
+seconds at runtime and ten seconds during builds or bulk requests (including the search index).
+Static generation uses two workers with one page per worker at a time to bound origin load.
+
+During `next build`, both Ghost clients also stop waiting once Ghost looks unreachable, so pages do
+not each wait out their own timeout. `ghostFetch` checks `NEXT_PHASE=phase-production-build`, which
+Next sets before it forks the static-generation workers. After two transport failures in a row
+(timeout, abort or `fetch failed`), the worker logs "Ghost unreachable, skipping remaining requests"
+and later requests throw a `TimeoutError` at once, so pages render exactly as they would after a
+real timeout. HTTP errors such as 404 do not count, and a successful request resets the count.
+After a 30-second cooldown one probe request goes through: if it succeeds the breaker closes,
+otherwise requests are skipped for another 30 seconds. The state is per process, so each worker
+opens and probes on its own. ISR, feeds, on-demand article pages and
+`generate-blog-search-index.ts` run outside the build phase and keep the plain timeouts.
 
 The [Ghost cache](<../src/app/(website)/_lib/ghost/cache.ts>) stores results, including failures,
-for the blog listing and feeds in the Next.js Data Cache for 60 seconds. When loading posts fails,
-the blog listing stays up and its empty state reads "The blog is under maintenance", while search
-can still use its built index.
+for the feeds in the Next.js Data Cache for 60 seconds. The main blog listing no longer calls Ghost
+at all: it reads the built search index, so a Ghost outage after deployment does not empty it.
 
 [Article pages](<../src/app/(website)/blog/[slug]/page.tsx>) generate on the first request and use
 hourly ISR, so a failed article read cannot stop a deployment. The article page caches each Ghost
@@ -90,7 +168,7 @@ article and maintenance URLs on the routes that can handle them.
 The home page uses hourly ISR and can regenerate without the blog section during an outage.
 The sitemap uses hourly ISR with cached Ghost requests for both blog and Learn entries.
 
-On Vercel, [the project configuration](../vercel.json) enables Fluid Compute for status.app
+On Vercel, [the project configuration](../vercel.ts) enables Fluid Compute for status.app
 deployments and sets a 15-second execution limit for App Router functions. This bills active CPU
 time separately from provisioned memory time.
 
@@ -179,8 +257,8 @@ the server is gone and not that a dependency is slow.
 
 Download tracking (`/api/download/*`) used `@vercel/analytics/server`. The self-hosted build sends
 the same events to Umami through [`src/server/services/umami.ts`](../src/server/services/umami.ts).
-Set `UMAMI_WEBSITE_ID` to turn it on, `UMAMI_API_URL` to point at your instance. Downloads work
-without either; they just go uncounted.
+Set `UMAMI_WEBSITE_ID` to turn it on. `UMAMI_API_URL` points at your instance and defaults to
+`https://analytic.status.im/api/send`. Downloads work without either; they just go uncounted.
 
 ## Publishing the image
 
@@ -246,3 +324,17 @@ Behind a load balancer, follow the
   [custom cache handler](https://nextjs.org/docs/app/api-reference/config/next-config-js/incrementalCacheHandlerPath)
   backed by Redis, S3 or similar. Nothing like that is configured yet; each replica keeps its own
   cache.
+
+## Blog browsing traffic
+
+The [blog grids](<../src/app/(website)/blog/_components/tag-archive.tsx>) on the main listing and
+on every tag and author archive page are server-rendered and use pagination links. The browser
+never fetches Ghost to load more posts. [Search](../src/app/api/blog/search/route.ts) reads the
+index generated at build time. Tag and author archives still read Ghost on the server, and article
+pages retain hourly ISR, so the first visit and later revalidation may contact Ghost; this app is
+not a complete static export.
+
+The main blog listing and its numbered pages (`/blog/page/<n>`) read the same complete build-time
+index as search, split into pages of `BLOG_PAGE_SIZE` posts. A page number past the end returns
+404. They do not request Ghost while serving readers. Deploy again to publish changes to these
+lists.

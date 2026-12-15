@@ -4,13 +4,13 @@ Rules for agents working in `apps/status.app`. The root `AGENTS.md` also applies
 
 ## Role
 
-Next.js 15 app behind https://status.app: marketing site, help centre, specs hub and blog. Port 3001. `content/` is published site content, never code documentation.
+Next.js 16 app behind https://status.app: marketing site, help centre, specs hub and blog. Port 3001. `content/` is published site content, never code documentation.
 
 ## Commands
 
 - `pnpm --filter status.app dev:next`: dev server on :3001.
 - `pnpm --filter status.app dev:content`: watch `content/` and rebuild Contentlayer.
-- `pnpm --filter status.app build`: `lint` (remark and eslint), blog search index, then `next build`. The index step fails when Ghost returns no posts; set `ALLOW_EMPTY_BLOG_SEARCH_INDEX=1` to ship an empty index instead.
+- `pnpm --filter status.app build`: `build:prepare` (maintenance notice, Contentlayer, remark and eslint, blog search index), then `next build` with Turbopack. `build:webpack` runs the same steps with `next build --webpack` as a fallback. During blog maintenance, the index is empty and the build emits a static maintenance file. See [self-hosting](docs/self-hosting.md) for the build switches.
 - `pnpm --filter status.app test`: vitest.
 - `pnpm --filter status.app types:check`: Contentlayer build, then `tsc`.
 - `pnpm --filter status.app codegen`: regenerate GraphQL types from `codegen.yml`.
@@ -38,8 +38,9 @@ Next.js 15 app behind https://status.app: marketing site, help centre, specs hub
 
 - `content/specs` is a git submodule. `scripts/ensure-specs-content.mjs` runs before Contentlayer
   and fails the build rather than ship an empty `/specs` hub; see [self-hosting](docs/self-hosting.md).
-- `.contentlayer/` is generated and gitignored. `prelint`, `build` and `next dev` rewrite it, and
-  `pnpm --filter status.app clean` removes it when content looks stale.
+- `.contentlayer/` is generated and gitignored. `prelint`, `build` (through `build:content`),
+  `types:check` and `dev:content` rewrite it; plain `next dev` and `next build` do not. Run
+  `pnpm --filter status.app clean` when content looks stale.
 - The generated GraphQL files are listed in `knip.ignore` in `package.json`. Keep those entries if
   you move the folder.
 - Use `dev:next` to start the app.
@@ -47,4 +48,5 @@ Next.js 15 app behind https://status.app: marketing site, help centre, specs hub
 ## Docs
 
 - [Self-hosting](docs/self-hosting.md): Docker, env, CDN caching and security for operators.
+- [Universal links](docs/universal-links.md): the paths the mobile apps claim in `public/.well-known/`.
 - [Docs index](docs/README.md): where deeper reference lives.

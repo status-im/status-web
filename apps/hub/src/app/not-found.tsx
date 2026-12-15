@@ -3,6 +3,7 @@ import './globals.css'
 import { Inter } from 'next/font/google'
 import Script from 'next/script'
 import { NextIntlClientProvider } from 'next-intl'
+import { setRequestLocale } from 'next-intl/server'
 
 import { loadMessages } from '~/i18n/messages'
 import { Link } from '~/i18n/navigation'
@@ -51,6 +52,7 @@ export const metadata = Metadata({
 // Fallback for routes outside `[locale]` during static export.
 export default async function GlobalNotFound() {
   const locale = routing.defaultLocale
+  setRequestLocale(locale)
   const messages = await loadMessages(locale)
   const notFoundMessages = messages['not_found'] as
     | Record<string, string>
@@ -88,7 +90,7 @@ export default async function GlobalNotFound() {
         </NextIntlClientProvider>
         <Script
           strategy="afterInteractive"
-          src="https://umami.bi.status.im/script.js"
+          src="https://analytic.status.im/script.js"
           data-website-id="5a1d3ceb-20f1-4808-b2c3-3414704740e5"
           data-domains="hub.status.network"
         />
