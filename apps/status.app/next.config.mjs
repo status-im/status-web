@@ -1,13 +1,9 @@
-// For "Build dependencies behind this expression are ignored and might cause incorrect cache invalidation." warning
-// @see https://github.com/contentlayerdev/contentlayer/issues/129#issuecomment-1080416633
-
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import './src/config/env.server.mjs'
 import './src/config/env.client.mjs'
 
-import { withContentlayer } from 'next-contentlayer2'
 // eslint-disable-next-line import/no-unresolved
 import createNextIntlPlugin from 'next-intl/plugin'
 // eslint-disable-next-line import/no-unresolved
@@ -23,9 +19,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 // Keep live handlers available in local development for capturing fresh snapshots.
 const feedSnapshots =
   serverEnv.NODE_ENV === 'development' ? [] : getFeedSnapshots()
+// Node-only modules that must resolve to an empty module in browser bundles.
+// note: Google Spreadsheet API pulls in fs/tls/net/child_process.
+const browserEmptyModule = { browser: './src/empty-module.ts' }
 
 /** @type {import('next').NextConfig} */
 let config = {
+  agentRules: false,
+  env: {
+    BLOG_MAINTENANCE_MODE:
+      process.env.BLOG_MAINTENANCE_MODE === '1' ? '1' : '0',
+  },
   // Self-hosting: emit a standalone server bundle (Dockerfile copies .next/standalone/).
   // why: https://nextjs.org/docs/app/api-reference/config/next-config-js/output#automatically-copying-traced-files
   ...(serverEnv.NODE_ENV === 'production' && { output: 'standalone' }),
@@ -34,6 +38,9 @@ let config = {
   // Contentlayer generates files outside the default trace scope; pull them in explicitly.
   outputFileTracingIncludes: {
     '/**/*': ['./.contentlayer/generated/**/*'],
+    // Read at runtime by blog/_utils/search.server.ts, which opts out of tracing.
+    '/api/blog/search': ['./public/blog-search-index.json'],
+    '/**/blog': ['./public/blog-search-index.json'],
   },
   reactStrictMode: true,
   pageExtensions: ['ts', 'tsx', 'md', 'mdx'],
@@ -45,16 +52,9 @@ let config = {
   typescript: {
     ignoreBuildErrors: false,
   },
-  eslint: {
-    // note: handled by npm scripts which can specify --ext option to fiter out markdown files and let remark process them
-    ignoreDuringBuilds: true,
-    // ignoreDuringBuilds: false,
-    // dirs: ['src'],
-    // ignoreDuringBuilds: true,
-    // dirs: ['src', 'docs'],
-  },
 
   images: {
+    qualities: [60, 75, 100],
     // disableStaticImages: true,
 
     remotePatterns: [
@@ -78,53 +78,30 @@ let config = {
     ],
   },
   experimental: {
-    // note: https://nextjs.org/blog/turbopack-for-development-stable#breaking-changes
-    turbo: {
-      resolve: {
-        alias: {
-          '@achingbrain/nat-port-mapper': {
-            browser: false,
-          },
-        },
-      },
-      rules: {
-        fs: {
-          // note: https://github.com/vercel/next.js/discussions/67196
-          // note: https://github.com/vercel/next.js/pull/64205 available only in canary?
-          browser: false,
-        },
-        tls: {
-          browser: false,
-        },
-        net: {
-          browser: false,
-        },
-        child_process: {
-          browser: false,
-        },
-      },
+    // Bound Ghost load while prerendering archives.
+    cpus: 2,
+    staticGenerationMaxConcurrency: 1,
+  },
+  turbopack: {
+    resolveAlias: {
+      '@achingbrain/nat-port-mapper': browserEmptyModule,
+      fs: browserEmptyModule,
+      tls: browserEmptyModule,
+      net: browserEmptyModule,
+      child_process: browserEmptyModule,
     },
   },
-  // note: fallback for non-Turbopack builds
+  // Only used by `build:webpack` (fallback for one release). Mirrors turbopack.resolveAlias.
   webpack: (config, { isServer }) => {
     if (!isServer) {
       config.resolve.alias = {
         ...config.resolve.alias,
         '@achingbrain/nat-port-mapper': false,
-        // note: https://stackoverflow.com/questions/72325544/react-component-cannot-read-properties-of-null-reading-usestate#comment127826083_72325544 for `yarn link @status-im/components
-        // react: path.resolve('./node_modules/react'),
       }
-      // Google Spreadsheet API requires that webpack does not fallback with these node.js core modules, which are not available in the browser.
       config.resolve.fallback.fs = false
       config.resolve.fallback.tls = false
       config.resolve.fallback.net = false
       config.resolve.fallback.child_process = false
-    }
-
-    // note: https://github.com/contentlayerdev/contentlayer/issues/129#issuecomment-1080416633
-    // note: https://github.com/vercel/next.js/issues/33693
-    config.infrastructureLogging = {
-      level: 'error',
     }
 
     return config
@@ -301,6 +278,16 @@ let config = {
         destination: '/help/keycard/if-you-can-t-unblock-your-keycard',
         statusCode: 301,
       },
+      {
+        source: '/help/wallet/install-the-status-connector-extension',
+        destination: '/help/wallet/connect-to-dapps-using-walletconnect',
+        statusCode: 301,
+      },
+      {
+        source: '/help/wallet/connect-to-dapps-using-status-connector',
+        destination: '/help/wallet/connect-to-dapps-using-walletconnect',
+        statusCode: 301,
+      },
       // Page 1 of an archive is the archive root, so `/page/1` would be a
       // second URL for the same listing. The locale-prefixed forms are listed
       // too: `localePrefix: 'as-needed'` strips `/en` today, but only while
@@ -377,7 +364,8 @@ let config = {
   },
 }
 
-const plugins = [withNextIntl, withVercelToolbar(), withContentlayer]
+// Contentlayer content is generated by `build:content` / `dev:content`, not by a bundler plugin.
+const plugins = [withNextIntl, withVercelToolbar()]
 
 export default () => {
   for (const plugin of plugins) {

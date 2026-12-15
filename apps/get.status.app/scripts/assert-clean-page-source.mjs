@@ -7,12 +7,10 @@ const filesToScan = [
   'messages/en.json',
   'src/app/layout.tsx',
   'src/app/[locale]/(website)/page.tsx',
-  '../status.app/src/app/(website)/page.tsx',
-  '../status.app/src/app/(website)/apps/page.tsx',
+  '../status.app/src/app/(website)/_page.tsx',
+  '../status.app/src/app/(website)/apps/_page.tsx',
   '../status.app/src/app/(website)/_components/footer/index.tsx',
   '../status.app/src/app/(website)/_components/hands-section.tsx',
-  '../status.app/src/app/(website)/_components/download-connector.tsx',
-  '../status.app/src/app/(website)/_components/download-connector-dialog.tsx',
 ].map(file => resolve(appRoot, file))
 
 const blockedPatterns = [

@@ -28,7 +28,7 @@ Builds the `apps/status.app` image from [`Dockerfile`](../apps/status.app/Docker
 
 ## Vercel
 
-[`Vercel branch deploy`](../.github/workflows/vercel-deploy.yml) owns deploys from `develop` (preview) and `master` (production). Keep native Git deploys disabled for those branches in each connected project's `vercel.json`. The workflow uses the existing `VERCEL_TOKEN` and `VERCEL_ORG_ID` repository secrets to request builds for the selected projects through the Vercel API.
+[`Vercel branch deploy`](../.github/workflows/vercel-deploy.yml) owns deploys from `develop` (preview) and `master` (production). Keep native Git deploys disabled for those branches in each connected project's Vercel configuration. The workflow uses the existing `VERCEL_TOKEN` and `VERCEL_ORG_ID` repository secrets to request builds for the selected projects through the Vercel API.
 
 The [deployment plan](../ci/vercel-deploy-plan.mjs) compares the whole push before requesting any builds and outputs the list of Vercel projects to build. When the list is empty, the deploy job does not run, so docs-only and verified Playwright-only merges request no builds. The plan ignores `README.md`, `AGENTS.md` and Markdown under `docs/` at the root and in each app or package, everything under `e2e/`, the Dependabot, docs-sync, e2e and Playwright reviewer workflow files, and changes to the deployment policy itself (the workflow, the plan script, and `vercel.json` edits that only touch `git` or `ignoreCommand`). It also skips lockfile changes from verified Playwright Dependabot PRs that only update the test workspace. Any incidental lockfile changes from those PRs take effect on the next app deployment. A change inside an app or package selects that workspace and the workspaces that depend on it, other lockfile changes use Turbo's dependency analysis, and changes to root files or unrecognised paths select every project. A change that affects status.app also counts as affecting get.status.app, because the download site reads status.app source and assets through filesystem aliases; the plan still requests get.status.app only on `master`. Markdown under published content directories still triggers deployments for its apps.
 
@@ -36,13 +36,25 @@ Native Git previews exclude `docs/**` branches and Dependabot's Playwright branc
 
 [`hub`](../apps/hub/vercel.json) uses Jenkins for automatic deployments. [`get.status.app`](../apps/get.status.app/vercel.json) receives only `master` deployments from the branch workflow because its public hostname is assigned to its Vercel project. Both disable native Vercel Git deployments on all branches.
 
-[`apps/status.app/vercel.json`](../apps/status.app/vercel.json) also enables Fluid Compute (`"fluid": true`) and sets `maxDuration` to 15 seconds for every function under `src/app/**/*`. Together with the 3-second timeout on regular Ghost requests, this limits how long status.app functions run while Ghost is down.
+Vercel serves [`status.network`](../apps/status.network/vercel.json) and `get.status.app` as plain static sites. Their `vercel.json` files set `framework` to `null`, `outputDirectory` to `out` and `cleanUrls` to `true`, so Vercel serves the `out/` directory after `postbuild` has run (sitemaps from `next-sitemap`, which writes into `out/`, and the stripped default locale prefix). The default locale then uses the same URLs as the Jenkins static exports.
+
+The static export has no server, so the legacy Status Network blog redirects to status.app live in `apps/status.network/vercel.json`, and Vercel serves them as HTTP 301 responses. `apps/status.network/next.config.ts` imports the same list so the Next.js development server serves them too.
+
+The status.app Vercel install uses the same workspace filter as the Dockerfile, so it installs only status.app and its workspace dependencies instead of every workspace in the repo (including `apps/wallet` and its `wxt prepare` postinstall). [`apps/status.app/vercel.ts`](../apps/status.app/vercel.ts) sets the install command to:
+
+```sh
+pnpm install --dir ../../ --frozen-lockfile --filter status.app...
+```
+
+The root package's devDependencies (`turbo`, `husky`) are still installed, so the build command (`turbo run build --cwd ../../ --filter=./apps/status.app...`) and the root `prepare` script keep working.
+
+[`apps/status.app/vercel.ts`](../apps/status.app/vercel.ts) also enables Fluid Compute (`"fluid": true`) and sets `maxDuration` to 15 seconds for every function under `src/app/**/*`. Together with the 3-second timeout on regular Ghost requests, this limits how long status.app functions run while Ghost is down.
 
 [`.github/workflows/preview-deploy.yml`](../.github/workflows/preview-deploy.yml) deploys previews only for pull requests opened from forks, and the job runs in the `preview-deploy-approval` environment. Turbo decides which of `status.app`, `hub`, `portfolio`, `api`, `status.network` and the components Storybook are affected, and the workflow posts the preview URLs as a PR comment.
 
 ## Playwright upgrade reviewers
 
-Dependabot opens the daily Playwright upgrade PRs but no longer supports a `reviewers` option, so [`playwright-reviewers.yml`](../.github/workflows/playwright-reviewers.yml) requests the reviews instead. It runs on `pull_request_target` when a PR is opened or reopened, and its job only runs for PRs from `dependabot[bot]` on `dependabot/npm_and_yarn/playwright-*` branches. `pull_request_target` gives the token write access on Dependabot PRs; the job never checks out PR code.
+Dependabot opens the daily Playwright upgrade PRs but no longer supports a `reviewers` option, so [`playwright-reviewers.yml`](../.github/workflows/playwright-reviewers.yml) requests the reviews instead. It runs on `pull_request` when a PR is opened or reopened, and its job only runs for PRs from `dependabot[bot]` on `dependabot/npm_and_yarn/playwright-*` branches. Dependabot `pull_request` runs get a read-only token, so the job raises it with `permissions: pull-requests: write`. It does not use `pull_request_target`, which GitHub blocks on public repositories by default.
 
 The reviewers are the comma-separated GitHub logins in the workflow's `REVIEWERS` env var, currently `JulesFiliot, jinhojang6`. Each login needs access to the repo.
 
