@@ -117,13 +117,27 @@ test(
 )
 
 async function assertSiteIdentity(popup: Page) {
+  const host = popup.getByText(new URL(ORIGIN).host, { exact: true })
   const origin = popup.getByText(ORIGIN, { exact: true })
   const siteName = popup.getByText(
     'Site name (provided by site): Trusted Wallet',
   )
+  const showFullOrigin = popup.getByRole('button', {
+    name: 'Show full origin',
+  })
+
+  await expect(host).toBeVisible()
+  await expect(siteName).toBeVisible()
+
+  // A long origin is shortened until the user asks for all of it.
+  await expect(origin).toBeHidden()
+  await expect(showFullOrigin).toHaveAttribute('aria-expanded', 'false')
+  await showFullOrigin.click()
+  await expect(
+    popup.getByRole('button', { name: 'Hide full origin' }),
+  ).toHaveAttribute('aria-expanded', 'true')
 
   await expect(origin).toBeVisible()
-  await expect(siteName).toBeVisible()
   await expect(origin).not.toHaveClass(/truncate/)
   await expect(popup.getByRole('button', { name: 'Decline' })).toBeVisible()
 
