@@ -1,13 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { parseAbiItem } from 'viem'
 import { useAccount, usePublicClient } from 'wagmi'
+
+import { resolveUnlockReceiver } from '~utils/unlock-receiver'
 
 import type { Vault } from '~constants/index'
 import type { Address } from 'viem'
-
-const WITHDRAW_EVENT = parseAbiItem(
-  'event Withdraw(address indexed sender, address indexed receiver, address indexed owner, uint256 assets, uint256 shares)'
-)
 
 /**
  * Resolves the receiver from the depositor's most recent on-chain Withdraw
@@ -29,25 +26,11 @@ export function useUnlockReceiver({ vault }: { vault: Vault }) {
     queryFn: async (): Promise<Address | null> => {
       if (!address || !publicClient) return null
 
-      const logs = await publicClient.getLogs({
-        address: vault.address,
-        event: WITHDRAW_EVENT,
-        args: { owner: address },
-        fromBlock: 'earliest',
-        toBlock: 'latest',
+      return resolveUnlockReceiver({
+        client: publicClient,
+        vault: vault.address,
+        owner: address,
       })
-
-      if (logs.length === 0) return null
-
-      const latest = logs.reduce((acc, log) => {
-        if (!acc) return log
-        if (log.blockNumber > acc.blockNumber) return log
-        if (log.blockNumber === acc.blockNumber && log.logIndex > acc.logIndex)
-          return log
-        return acc
-      })
-
-      return latest.args.receiver ?? null
     },
   })
 
