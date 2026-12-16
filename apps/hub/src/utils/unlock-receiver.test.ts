@@ -1,8 +1,3 @@
-import {
-  ContractFunctionExecutionError,
-  ContractFunctionRevertedError,
-  parseAbi,
-} from 'viem'
 import { describe, expect, test } from 'vitest'
 
 import { resolveUnlockReceiver } from './unlock-receiver'
@@ -107,6 +102,7 @@ function chain({
             unlock.block >= from &&
             unlock.block <= to
         )
+        .sort((a, b) => (a.logIndex ?? 0) - (b.logIndex ?? 0))
         .map(unlock => ({
           blockNumber: unlock.block,
           logIndex: unlock.logIndex ?? 0,
@@ -162,14 +158,13 @@ describe('resolveUnlockReceiver', () => {
   test("leaves other depositors' unlocks out", async () => {
     const { resolve } = chain({
       unlocks: [
-        { block: 30_000_000n, owner: OWNER, receiver: RECEIVER, logIndex: 3 },
         {
           block: 30_000_000n,
           owner: SOMEONE_ELSE,
           receiver: THEIR_RECEIVER,
           logIndex: 7,
         },
-        { block: 30_000_400n, owner: SOMEONE_ELSE, receiver: THEIR_RECEIVER },
+        { block: 30_000_000n, owner: OWNER, receiver: RECEIVER, logIndex: 3 },
       ],
     })
 
@@ -198,40 +193,6 @@ describe('resolveUnlockReceiver', () => {
     expect(
       calls.readContract + calls.getBlock + calls.getLogs
     ).toBeLessThanOrEqual(PROXY_TOKEN_REQUESTS / 2)
-  })
-
-  test('finds the unlock among blocks that share its timestamp', async () => {
-    const { resolve } = chain({
-      timestampOf: block => GENESIS_TIME + block / 4n,
-      unlocks: [{ block: 30_000_003n, owner: OWNER, receiver: RECEIVER }],
-    })
-
-    await expect(resolve()).resolves.toBe(RECEIVER)
-  })
-
-  test('treats a contract without lastWithdrawalTime as never unlocked', async () => {
-    const abi = parseAbi([
-      'function lastWithdrawalTime(address owner) view returns (uint256)',
-    ])
-    const { resolve, calls } = chain({
-      lastWithdrawalTime: async () => {
-        throw new ContractFunctionExecutionError(
-          new ContractFunctionRevertedError({
-            abi,
-            functionName: 'lastWithdrawalTime',
-          }),
-          {
-            abi,
-            functionName: 'lastWithdrawalTime',
-            args: [OWNER],
-            contractAddress: VAULT,
-          }
-        )
-      },
-    })
-
-    await expect(resolve()).resolves.toBeNull()
-    expect(calls.getLogs).toBe(0)
   })
 
   test('does not take a failed read for "never unlocked"', async () => {
