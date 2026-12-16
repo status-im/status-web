@@ -24,7 +24,7 @@ const communityDisplayName = z.string().max(30).nonempty()
 const communitySchema = z.object({
   displayName: communityDisplayName,
   description: z.string().max(140).nonempty(),
-  membersCount: z.number().nonnegative(),
+  membersCount: z.number().nonnegative().default(0),
   color: colorSchema,
   tagIndices: z.number().nonnegative().array().optional(),
 })
@@ -114,7 +114,7 @@ function decodeURLData(data: string): URLData {
   // fixme: set to 301 per url path segment when the above mentioned splitting is implemented
   z.string().max(500).parse(data) // default max in order not to compute arbitrary values
 
-  const decoded = base64url.decode(data)
+  const decoded = base64url.decode(padBase64url(data))
   const decompressed = brotliDecompressSync(decoded, {
     maxOutputLength: MAX_DECOMPRESSED_LENGTH,
   })
@@ -124,4 +124,22 @@ function decodeURLData(data: string): URLData {
   )
 
   return deserialized
+}
+
+function padBase64url(data: string): string {
+  if (data.includes('=')) {
+    return data
+  }
+
+  const remainder = data.length % 4
+
+  if (remainder === 2) {
+    return `${data}==`
+  }
+
+  if (remainder === 3) {
+    return `${data}=`
+  }
+
+  return data
 }

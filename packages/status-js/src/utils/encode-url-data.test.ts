@@ -38,6 +38,28 @@ describe('Encode URL data', () => {
     }).toThrowError()
   })
 
+  test('should decode community without members', () => {
+    expect(
+      decodeCommunityURLData(
+        'G1EAAMTyFm0fBflGtiFYF5IgNAQzPiCADTgBCjTjlZ_tpjItNSiTKjz7Bvw2VF7r7XG_tFRcPsgFyoCnHC2MDzF5Bw==',
+      ),
+    ).toMatchObject({ membersCount: 0 })
+  })
+
+  test('should decode channel without padding', () => {
+    expect(
+      decodeChannelURLData(
+        'G-EAAOT_v5_Lpqi7oJ-BSxsl9fu1LOEdH-jQBlQ6OWDv2AoLKA1qoWcWeLoxLMU3OXWiGXjbAzFrIbO1RFaKUYyTpYP2A6a7Xdr1fz5eJW-ZqwrVlojdAp7OaXo6HxPDrqUDQoHj9nxAnoq26J-r-VHXAB3uu9MW0HZ99SuazlArCu0UkCbGXD9S0P7Erpn6gYIBMWWdqOTHCfzodER5rjLlGDTjphKpCzOVFGSdJxUDsSTSFFZUZWnKKAo',
+      ),
+    ).toMatchObject({ displayName: 'feedback-desktop' })
+  })
+
+  test('should throw for invalid unpadded length', () => {
+    expect(() => {
+      decodeCommunityURLData('G1EAA')
+    }).toThrowError()
+  })
+
   test('should throw for unsupported data length', () => {
     expect(() => {
       const encodedData =
