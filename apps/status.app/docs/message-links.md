@@ -21,7 +21,7 @@ There is no separator between the community ID and the channel UUID. For example
 /m/0x02b5bdaf5a25fcfe2ee14c501fab1836b8de57f61621080c3d52073d16de0d98d6cf678d5b-87e7-4275-8621-67d96d974c1a?message-id=0xbbf7b4bd87f814d3ba128dd6090423c049ba180436fabaec394572483d4de6f9
 ```
 
-[`_parse-message-link.ts`](<../src/app/(sharing)/m/[slug]/_parse-message-link.ts>) splits the slug. If `chatId` does not match, the page shows the "not found" sharing error page. A missing or malformed `message-id`, or one given more than once, is dropped and the page still renders.
+[`_parse-message-link.ts`](<../src/app/(sharing)/m/[slug]/_parse-message-link.ts>) decodes and splits the slug. If `decodeURIComponent` throws on the slug, or `chatId` does not match, the page shows the "not found" sharing error page. A missing or malformed `message-id`, or one given more than once, is dropped and the page still renders.
 
 ## What the page shows
 
