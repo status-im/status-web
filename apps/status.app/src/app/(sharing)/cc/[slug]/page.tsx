@@ -5,6 +5,7 @@ import { decodeChannelURLData } from '@status-im/js/encode-url-data'
 import { Metadata } from '~app/_metadata'
 import { createCloudinaryUrl } from '~components/assets/loader'
 import { PreviewPage } from '~sharing/_components/preview-page'
+import { decodeSlug } from '~sharing/_lib/decode-slug'
 
 export const revalidate = 180 // 3 minutes
 
@@ -17,12 +18,7 @@ const decodeData = cache((slug: string) => {
     return { channelUuid: channelUuid[0], encodedData: null, decodedData: null }
   }
 
-  const encodedData = decodeURIComponent(slug)
-
-  return {
-    encodedData,
-    decodedData: decodeChannelURLData(encodedData),
-  }
+  return { channelUuid: null, ...decodeSlug(slug, decodeChannelURLData) }
 })
 
 type Props = {

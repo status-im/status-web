@@ -1,16 +1,27 @@
 import { cache } from 'react'
 
 import { decodeUserURLData } from '@status-im/js/encode-url-data'
+import { redirect } from 'next/navigation'
 
 import { Metadata } from '~app/_metadata'
 import { createCloudinaryUrl } from '~components/assets/loader'
 import { PreviewPage } from '~sharing/_components/preview-page'
+import { decodeSlug, getHashRedirectPath } from '~sharing/_lib/decode-slug'
 
 export const revalidate = 180 // 3 minutes
 
 const decodeData = cache((slug: string) => {
-  const encodedData = decodeURIComponent(slug)
-  return { encodedData, decodedData: decodeUserURLData(encodedData) }
+  const data = decodeSlug(slug, decodeUserURLData)
+
+  if (!data.decodedData) {
+    const path = getHashRedirectPath(slug, 'profile')
+
+    if (path) {
+      redirect(path)
+    }
+  }
+
+  return data
 })
 
 type Props = {

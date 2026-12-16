@@ -11,7 +11,14 @@ export function parseMessageLink(
   slug: string,
   messageId: string | string[] | undefined
 ) {
-  const chatId = CHAT_ID_REGEX.exec(decodeURIComponent(slug))
+  let decodedSlug: string
+  try {
+    decodedSlug = decodeURIComponent(slug)
+  } catch {
+    return null
+  }
+
+  const chatId = CHAT_ID_REGEX.exec(decodedSlug)
 
   if (!chatId) {
     return null
