@@ -44,14 +44,27 @@ test.describe('status.app blog', () => {
     { tag: '@status-app' },
     async ({ page }) => {
       await page.goto('/blog')
-      const first = postLinks(page).first()
-      const href = await first.getAttribute('href')
-      // Two leading words of the slug are enough to find the post again.
-      const query = href!.split('/').pop()!.split('-').slice(0, 2).join(' ')
+      const href = await postLinks(page).first().getAttribute('href')
 
+      await page.goto(href!)
+      const query = (await page.locator('h1').first().innerText()).trim()
+      expect(query).toMatch(/\S/)
+
+      await page.goto('/blog')
+      const searchResponse = page.waitForResponse(response => {
+        const url = new URL(response.url())
+        return (
+          url.pathname === '/api/blog/search' &&
+          url.searchParams.get('q') === query
+        )
+      })
       await page
         .getByRole('searchbox', { name: /search blog posts/i })
         .fill(query)
+      expect((await searchResponse).ok()).toBe(true)
+
+      await expect(page).toHaveURL(/[?&]q=/)
+      await expect(page.getByRole('status')).toHaveText(/^\d+ results?$/)
       await expect(page.locator(`a[href="${href}"]`).first()).toBeVisible()
     },
   )
