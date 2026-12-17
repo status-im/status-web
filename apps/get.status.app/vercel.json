@@ -4,9 +4,11 @@
   "outputDirectory": "out",
   "cleanUrls": true,
   "git": {
-    "deploymentEnabled": false
+    "deploymentEnabled": {
+      "**": false,
+      "master": true
+    }
   },
-  "ignoreCommand": "case \"$VERCEL_GIT_COMMIT_REF\" in develop|master) exit 1 ;; esac; git diff --quiet $(git rev-parse -q --verify HEAD^2 || echo HEAD^) HEAD ../../{patches,package.json,turbo.json} ../../packages/{colors,icons,components,status-js} ./ ../status.app/",
   "installCommand": "pnpm install --dir ../../ --frozen-lockfile",
   "buildCommand": "turbo run build --cwd ../../ --filter=./apps/get.status.app..."
 }
