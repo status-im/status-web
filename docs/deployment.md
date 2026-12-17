@@ -1,6 +1,6 @@
 # Deployment
 
-How status-web gets built and shipped: the Jenkins pipelines in [`ci/`](../ci), Vercel previews, browser extension releases, and why nothing is published to npm right now.
+How status-web gets built and shipped: the Jenkins pipelines in [`ci/`](../ci), Vercel deploys and previews, browser extension releases, and why nothing is published to npm right now.
 
 ## Jenkins
 
