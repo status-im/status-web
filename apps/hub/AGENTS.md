@@ -8,11 +8,14 @@ The Status Network hub site on port 3003, built from [`src/app`](src/app). It sh
 
 ## Commands
 
-    pnpm --filter hub dev                    # dev server, http://localhost:3003
-    pnpm --filter hub build                  # static export into out/
-    pnpm --filter hub start                  # serve out/
-    pnpm --filter hub generate:legal-dates   # refresh the legal "last edited" dates
-    pnpm --filter hub check                  # legal dates plus tsc --noEmit
+```
+pnpm --filter hub dev                    # dev server, http://localhost:3003
+pnpm --filter hub build                  # static export into out/
+pnpm --filter hub start                  # serve out/
+pnpm --filter hub generate:legal-dates   # refresh the legal "last edited" dates
+pnpm --filter hub check                  # legal dates plus tsc --noEmit
+pnpm --filter hub test                   # vitest run, also part of the root pnpm test
+```
 
 ## Rules
 
