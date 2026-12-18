@@ -1,13 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { parseAbiItem } from 'viem'
 import { useAccount, usePublicClient } from 'wagmi'
 
-import type { Vault } from '~constants/index'
-import type { Address } from 'viem'
+import { isGUSDVault, type Vault } from '~constants/address'
+import { resolveUnlockReceiver } from '~utils/unlock-receiver'
 
-const WITHDRAW_EVENT = parseAbiItem(
-  'event Withdraw(address indexed sender, address indexed receiver, address indexed owner, uint256 assets, uint256 shares)'
-)
+import type { Address } from 'viem'
 
 /**
  * Resolves the receiver from the depositor's most recent on-chain Withdraw
@@ -25,29 +22,16 @@ export function useUnlockReceiver({ vault }: { vault: Vault }) {
       vault.address,
       address?.toLowerCase(),
     ],
-    enabled: !!address && !!publicClient,
+    // The GUSD vault's address is its depositor, which keeps no unlock time
+    enabled: !!address && !!publicClient && !isGUSDVault(vault),
     queryFn: async (): Promise<Address | null> => {
       if (!address || !publicClient) return null
 
-      const logs = await publicClient.getLogs({
-        address: vault.address,
-        event: WITHDRAW_EVENT,
-        args: { owner: address },
-        fromBlock: 'earliest',
-        toBlock: 'latest',
+      return resolveUnlockReceiver({
+        client: publicClient,
+        vault: vault.address,
+        owner: address,
       })
-
-      if (logs.length === 0) return null
-
-      const latest = logs.reduce((acc, log) => {
-        if (!acc) return log
-        if (log.blockNumber > acc.blockNumber) return log
-        if (log.blockNumber === acc.blockNumber && log.logIndex > acc.logIndex)
-          return log
-        return acc
-      })
-
-      return latest.args.receiver ?? null
     },
   })
 

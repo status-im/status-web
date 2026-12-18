@@ -16,6 +16,7 @@
     "lint": "eslint src",
     "format": "prettier --write . --ignore-path .gitignore",
     "check": "node scripts/generate-legal-last-edited.mjs && tsc --noEmit",
+    "test": "vitest run",
     "clean": "rimraf .next .vercel/output node_modules"
   },
   "dependencies": {
