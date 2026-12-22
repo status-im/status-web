@@ -1,16 +1,24 @@
 import { config } from '../config'
 import { useFeaturedVotes } from '../providers/featuredVotes/provider'
+import { useFeaturedVotesCount } from './useFeaturedVotesCount'
 
 export const useFeaturedBatches = () => {
   const { activeVoting, votes } = useFeaturedVotes()
+  const votesCountRead = useFeaturedVotesCount(activeVoting?.id, activeVoting?.evaluatingPos)
+  const finalizationCount = {
+    hasError: votesCountRead.hasError,
+    retry: votesCountRead.retry,
+  }
 
   if (!activeVoting) {
     return {
-      finalizeVotingLimit: 1,
-      batchCount: 1,
-      batchDoneCount: 0,
-      beingEvaluated: false,
-      beingFinalized: false,
+      verification: {
+        batchCount: 1,
+        batchDoneCount: 0,
+        beingEvaluated: false,
+      },
+      finalization: null,
+      finalizationCount,
     }
   }
 
@@ -22,25 +30,30 @@ export const useFeaturedBatches = () => {
     0,
   )
 
-  const beingFinalized = !evaluated && finalized
   const beingEvaluated = evaluated && !finalized
   const currentPosition = activeVoting.evaluatingPos
-  const firstFinalization = beingEvaluated && currentPosition === votesCount + 1
+  const unverifiedVotesCount = votesCount - currentPosition + 1
+  const verificationBatchCount = Math.ceil(votesCount / config.votesLimit)
 
-  const votesLeftCount = votesCount - currentPosition + 1
-  const finalizeVotingLimit = firstFinalization
-    ? Math.min(votesCount, config.votesLimit)
-    : Math.min(votesLeftCount, config.votesLimit)
-  const batchCount = Math.ceil((beingFinalized ? votesCount + 1 : votesCount) / config.votesLimit)
-  const batchLeftCount = Math.ceil(votesLeftCount / config.votesLimit)
-
-  const batchDoneCount = batchCount - batchLeftCount
+  // The first finalization call recounts all stored votes, including the vote that started the round.
+  const onChainVotesCount = votesCountRead.count ?? 0
+  const remainingVotes = onChainVotesCount - (finalized ? currentPosition : 0)
+  const finalizationBatchCount = Math.ceil(onChainVotesCount / config.votesLimit)
 
   return {
-    finalizeVotingLimit,
-    batchCount,
-    batchDoneCount,
-    beingFinalized,
-    beingEvaluated,
+    verification: {
+      batchCount: verificationBatchCount,
+      batchDoneCount: verificationBatchCount - Math.ceil(unverifiedVotesCount / config.votesLimit),
+      beingEvaluated,
+    },
+    finalization:
+      remainingVotes > 0
+        ? {
+            limit: Math.min(remainingVotes, config.votesLimit),
+            batchCount: finalizationBatchCount,
+            batchDoneCount: finalizationBatchCount - Math.ceil(remainingVotes / config.votesLimit),
+          }
+        : null,
+    finalizationCount,
   }
 }

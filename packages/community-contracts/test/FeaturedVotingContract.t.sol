@@ -31,6 +31,8 @@ contract FeaturedVotingContractTest is Test {
     event VoteCast(bytes community, address voter);
     event InvalidSignature(bytes community, address voter);
     event CommunityFeaturedRecently(bytes community, address voter);
+    event CommunityKeyTooLong(bytes community, address voter);
+    event TooManyCandidates(bytes community, address voter);
     event VotingFinalized();
 
     SigUtils internal sigUtils;
@@ -163,12 +165,12 @@ contract FeaturedVotingContractTest is Test {
         alicesKey = alicesKey_;
 
         communityIDs = new bytes[](6);
-        communityIDs[0] = bytes("0x0d9cb350e1dc415303e2816a21b0a439530725b4b2b42d2948e967cb211eab89d5");
-        communityIDs[1] = bytes("0xe84e64498172551d998a220e1d8e5893c818ee9aa90bdb855aec0c9e65e89014b8");
-        communityIDs[2] = bytes("0x04bbb77ea11ee6dc4585efa2617ec90b8ee4051ade4fcf7261ae6cd4cdf33e54e3");
-        communityIDs[3] = bytes("0xadfcf42e083e71d8c755da07a2b1bad754d7ca97c35fbd407da6bde9844580ad55");
-        communityIDs[4] = bytes("0xec62724b6828954a705eb3b531c30a69503d3561d4283fb8b60835ff34205c64d8");
-        communityIDs[5] = bytes("0xb8def1f5e7160e5e1a6440912b7e633ad923030352f23abb54226020bff781b7e6");
+        communityIDs[0] = hex"0d9cb350e1dc415303e2816a21b0a439530725b4b2b42d2948e967cb211eab89d5";
+        communityIDs[1] = hex"e84e64498172551d998a220e1d8e5893c818ee9aa90bdb855aec0c9e65e89014b8";
+        communityIDs[2] = hex"04bbb77ea11ee6dc4585efa2617ec90b8ee4051ade4fcf7261ae6cd4cdf33e54e3";
+        communityIDs[3] = hex"adfcf42e083e71d8c755da07a2b1bad754d7ca97c35fbd407da6bde9844580ad55";
+        communityIDs[4] = hex"ec62724b6828954a705eb3b531c30a69503d3561d4283fb8b60835ff34205c64d8";
+        communityIDs[5] = hex"b8def1f5e7160e5e1a6440912b7e633ad923030352f23abb54226020bff781b7e6";
 
         _ensureVoteTokens(bob, 100_000);
     }
@@ -206,6 +208,37 @@ contract InitializeVotingTest is FeaturedVotingContractTest {
         featuredVotingContract.initializeVoting(communityIDs[0], 100);
     }
 
+    function test_RevertWhen_PreviousVotingIsOnlyPartiallyFinalized() public {
+        vm.startPrank(votingContract);
+        directoryContract.addCommunity(communityIDs[0]);
+        directoryContract.addCommunity(communityIDs[1]);
+        directoryContract.addCommunity(communityIDs[2]);
+        vm.stopPrank();
+
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(communityIDs[0], 100);
+
+        FeaturedVotingContract.SignedVote[] memory votes = new FeaturedVotingContract.SignedVote[](1);
+        votes[0] = _createSignedVote(alicesKey, alice, communityIDs[1], 100, block.timestamp);
+        _ensureVoteTokens(alice, 100);
+        featuredVotingContract.castVotes(votes);
+
+        skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
+        featuredVotingContract.finalizeVoting(1);
+        assertTrue(_getVoting(0).finalized);
+        assertFalse(_getVoting(0).evaluated);
+
+        vm.expectRevert(bytes("vote already ongoing"));
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(communityIDs[2], 100);
+
+        featuredVotingContract.finalizeVoting(1);
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(communityIDs[2], 100);
+        assertEq(featuredVotingContract.getVotings().length, 2);
+    }
+
     function test_RevertWhen_CommunityIsNotInDirectory() public {
         vm.expectRevert(bytes("community not in directory"));
         featuredVotingContract.initializeVoting(communityIDs[0], 100);
@@ -227,6 +260,7 @@ contract InitializeVotingTest is FeaturedVotingContractTest {
         vm.prank(bob);
         featuredVotingContract.initializeVoting(communityIDs[0], 100);
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
         featuredVotingContract.finalizeVoting(1);
 
         vm.expectRevert(bytes("community has been featured recently"));
@@ -262,6 +296,7 @@ contract InitializeVotingTest is FeaturedVotingContractTest {
         vm.prank(bob);
         featuredVotingContract.initializeVoting(communityIDs[0], 100);
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
         featuredVotingContract.finalizeVoting(1);
 
         FeaturedVotingContract.Voting memory voting = _getVoting(0);
@@ -277,6 +312,7 @@ contract InitializeVotingTest is FeaturedVotingContractTest {
         vm.prank(bob);
         featuredVotingContract.initializeVoting(communityIDs[1], 100);
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
         featuredVotingContract.finalizeVoting(1);
 
         voting = _getVoting(1);
@@ -322,6 +358,7 @@ contract FinalizeVotingTest is FeaturedVotingContractTest {
         vm.prank(bob);
         featuredVotingContract.initializeVoting(communityIDs[0], 100);
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
         vm.expectEmit(false, false, false, false);
         emit VotingFinalized();
         featuredVotingContract.finalizeVoting(1);
@@ -334,6 +371,71 @@ contract FinalizeVotingTest is FeaturedVotingContractTest {
         bytes[] memory featuredCommunities = directoryContract.getFeaturedCommunities();
         assertEq(featuredCommunities.length, 1);
         assertEq(featuredCommunities[0], communityIDs[0]);
+    }
+
+    function test_FinalizeVoting_AllVotesInvalidAtSnapshot() public {
+        vm.startPrank(votingContract);
+        directoryContract.addCommunity(communityIDs[0]);
+        directoryContract.addCommunity(communityIDs[1]);
+        vm.stopPrank();
+
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(communityIDs[0], 100);
+
+        skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
+        featuredVotingContract.finalizeVoting(1);
+        bytes[] memory featured = directoryContract.getFeaturedCommunities();
+        assertEq(featured.length, 1);
+        assertEq(featured[0], communityIDs[0]);
+
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(communityIDs[1], 100);
+        uint256 bobBalance = mockSNT.balanceOf(bob);
+        vm.prank(bob);
+        mockSNT.transfer(makeAddr("otherHolder"), bobBalance);
+
+        skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
+        featuredVotingContract.finalizeVoting(1);
+
+        FeaturedVotingContract.Voting memory voting = _getVoting(1);
+        assertTrue(voting.finalized);
+        assertTrue(voting.evaluated);
+        assertEq(directoryContract.getFeaturedCommunities().length, 0);
+    }
+
+    function test_FinalizeVoting_RemovedCommunityDoesNotBlockRemainingBatches() public {
+        vm.startPrank(votingContract);
+        directoryContract.addCommunity(communityIDs[0]);
+        directoryContract.addCommunity(communityIDs[1]);
+        directoryContract.addCommunity(communityIDs[2]);
+        vm.stopPrank();
+
+        _ensureVoteTokens(alice, 100);
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(communityIDs[0], 200);
+
+        FeaturedVotingContract.SignedVote[] memory votes = new FeaturedVotingContract.SignedVote[](1);
+        votes[0] = _createSignedVote(alicesKey, alice, communityIDs[1], 100, block.timestamp);
+        featuredVotingContract.castVotes(votes);
+
+        skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
+        featuredVotingContract.finalizeVoting(1);
+
+        vm.prank(votingContract);
+        directoryContract.removeCommunity(communityIDs[0]);
+        featuredVotingContract.finalizeVoting(1);
+
+        bytes[] memory featured = directoryContract.getFeaturedCommunities();
+        assertEq(featured.length, 1);
+        assertEq(featured[0], communityIDs[1]);
+        assertTrue(_getVoting(0).evaluated);
+
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(communityIDs[2], 100);
+        assertEq(featuredVotingContract.getVotings().length, 2);
     }
 
     function test_FinalizeVoting_FeatureByFirstCastedWhenVoteIsADraw() public {
@@ -365,6 +467,7 @@ contract FinalizeVotingTest is FeaturedVotingContractTest {
         assertEq(votings[0].evaluatingPos, 5);
 
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
 
         vm.expectEmit(false, false, false, false);
         emit VotingFinalized();
@@ -415,6 +518,7 @@ contract FinalizeVotingTest is FeaturedVotingContractTest {
         assertEq(votings[0].evaluatingPos, 5);
 
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
 
         // finalizing with a limit of 1 leaving 4 votes to be evaluated
         featuredVotingContract.finalizeVoting(1);
@@ -455,6 +559,84 @@ contract FinalizeVotingTest is FeaturedVotingContractTest {
         assertEq(featuredCommunities[1], communityIDs[3]);
         assertEq(featuredCommunities[2], communityIDs[4]);
     }
+
+    function test_FinalizeVoting_RecycledCastTimeStakeDoesNotOutrankHonestStake() public {
+        vm.startPrank(votingContract);
+        directoryContract.addCommunity(communityIDs[0]);
+        directoryContract.addCommunity(communityIDs[1]);
+        directoryContract.addCommunity(communityIDs[2]);
+        directoryContract.addCommunity(communityIDs[3]);
+        vm.stopPrank();
+
+        address attackerA = makeAddr("attackerA");
+        (address attackerB, uint256 attackerBKey) = makeAddrAndKey("attackerB");
+        (address honest, uint256 honestKey) = makeAddrAndKey("honest");
+        (address leaderA, uint256 leaderAKey) = makeAddrAndKey("leaderA");
+        (address leaderB, uint256 leaderBKey) = makeAddrAndKey("leaderB");
+
+        _ensureVoteTokens(attackerA, 100);
+        _ensureVoteTokens(honest, 150);
+        _ensureVoteTokens(leaderA, 500);
+        _ensureVoteTokens(leaderB, 400);
+
+        vm.prank(attackerA);
+        featuredVotingContract.initializeVoting(communityIDs[0], 100);
+        vm.prank(attackerA);
+        mockSNT.transfer(attackerB, 100);
+
+        FeaturedVotingContract.SignedVote[] memory votes = new FeaturedVotingContract.SignedVote[](4);
+        votes[0] = _createSignedVote(attackerBKey, attackerB, communityIDs[0], 100, block.timestamp);
+        votes[1] = _createSignedVote(honestKey, honest, communityIDs[1], 150, block.timestamp);
+        votes[2] = _createSignedVote(leaderAKey, leaderA, communityIDs[2], 500, block.timestamp);
+        votes[3] = _createSignedVote(leaderBKey, leaderB, communityIDs[3], 400, block.timestamp);
+        featuredVotingContract.castVotes(votes);
+
+        skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
+        featuredVotingContract.finalizeVoting(5);
+
+        bytes[] memory featured = directoryContract.getFeaturedCommunities();
+        assertEq(featured.length, 3);
+        assertEq(featured[0], communityIDs[2]);
+        assertEq(featured[1], communityIDs[3]);
+        assertEq(featured[2], communityIDs[1]);
+    }
+
+    function test_FinalizeVoting_SplitBatchesCannotReuseTransferredTokens() public {
+        vm.startPrank(votingContract);
+        directoryContract.addCommunity(communityIDs[0]);
+        directoryContract.addCommunity(communityIDs[1]);
+        vm.stopPrank();
+
+        address attackerA = makeAddr("attackerA");
+        (address attackerB, uint256 attackerBKey) = makeAddrAndKey("attackerB");
+        (address honest, uint256 honestKey) = makeAddrAndKey("honest");
+        _ensureVoteTokens(attackerA, 100);
+        _ensureVoteTokens(honest, 150);
+
+        vm.prank(attackerA);
+        featuredVotingContract.initializeVoting(communityIDs[0], 100);
+
+        FeaturedVotingContract.SignedVote[] memory votes = new FeaturedVotingContract.SignedVote[](2);
+        votes[0] = _createSignedVote(attackerBKey, attackerB, communityIDs[0], 100, block.timestamp);
+        votes[1] = _createSignedVote(honestKey, honest, communityIDs[1], 150, block.timestamp);
+        featuredVotingContract.castVotes(votes);
+
+        skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
+        featuredVotingContract.finalizeVoting(1);
+        assertEq(_getVoting(0).endBlock, block.number - 1);
+
+        vm.prank(attackerA);
+        mockSNT.transfer(attackerB, 100);
+        featuredVotingContract.finalizeVoting(1);
+        featuredVotingContract.finalizeVoting(1);
+
+        bytes[] memory featured = directoryContract.getFeaturedCommunities();
+        assertEq(featured.length, 2);
+        assertEq(featured[0], communityIDs[1]);
+        assertEq(featured[1], communityIDs[0]);
+    }
 }
 
 contract CastVotesTest is FeaturedVotingContractTest {
@@ -475,6 +657,7 @@ contract CastVotesTest is FeaturedVotingContractTest {
         vm.prank(bob);
         featuredVotingContract.initializeVoting(communityIDs[0], 100);
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
 
         FeaturedVotingContract.SignedVote[] memory votes = new FeaturedVotingContract.SignedVote[](1);
         votes[0] = _createSignedVote(bobsKey, bob, communityIDs[0], 200, block.timestamp);
@@ -510,6 +693,7 @@ contract CastVotesTest is FeaturedVotingContractTest {
         vm.prank(bob);
         featuredVotingContract.initializeVoting(communityIDs[0], 100);
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
         featuredVotingContract.finalizeVoting(1);
 
         // the idea is that, if `cooldownPeriod` == 1, then there had
@@ -602,23 +786,27 @@ contract GetVotingsTest is FeaturedVotingContractTest {
         directoryContract.addCommunity(communityIDs[1]);
         vm.stopPrank();
 
+        uint256 firstStartBlock = block.number;
         vm.prank(bob);
         featuredVotingContract.initializeVoting(communityIDs[0], 100);
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
         featuredVotingContract.finalizeVoting(1);
 
+        uint256 secondStartBlock = block.number;
         vm.prank(bob);
         featuredVotingContract.initializeVoting(communityIDs[1], 100);
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
         featuredVotingContract.finalizeVoting(1);
 
         FeaturedVotingContract.Voting[] memory votings = featuredVotingContract.getVotings();
         assertEq(votings.length, 2);
         assertEq(votings[0].id, 1);
-        assertEq(votings[0].startBlock, block.number);
+        assertEq(votings[0].startBlock, firstStartBlock);
         assert(votings[0].finalized);
         assertEq(votings[1].id, 2);
-        assertEq(votings[1].startBlock, block.number);
+        assertEq(votings[1].startBlock, secondStartBlock);
         assert(votings[1].finalized);
     }
 }
@@ -637,11 +825,13 @@ contract GetVotesByVotingIdTest is FeaturedVotingContractTest {
         vm.prank(bob);
         featuredVotingContract.initializeVoting(communityIDs[0], 100);
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
         featuredVotingContract.finalizeVoting(1);
 
         vm.prank(bob);
         featuredVotingContract.initializeVoting(communityIDs[1], 300);
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
         featuredVotingContract.finalizeVoting(1);
 
         FeaturedVotingContract.Vote[] memory votes = featuredVotingContract.getVotesByVotingId(1);
@@ -668,6 +858,7 @@ contract IsInCooldownPeriodTest is FeaturedVotingContractTest {
         vm.prank(bob);
         featuredVotingContract.initializeVoting(communityIDs[0], 100);
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
         featuredVotingContract.finalizeVoting(1);
 
         vm.prank(votingContract);
@@ -676,9 +867,229 @@ contract IsInCooldownPeriodTest is FeaturedVotingContractTest {
         vm.prank(bob);
         featuredVotingContract.initializeVoting(communityIDs[1], 100);
         skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
         featuredVotingContract.finalizeVoting(1);
 
         assert(featuredVotingContract.isInCooldownPeriod(communityIDs[1]));
         assertFalse(featuredVotingContract.isInCooldownPeriod(communityIDs[0]));
+    }
+}
+
+/// @dev `cool` is newer than the pinned forge-std `Vm` interface.
+interface VmCool {
+    function cool(address target) external;
+}
+
+contract CandidateLimitsTest is FeaturedVotingContractTest {
+    /// @dev EIP-7825 per-transaction gas cap (2^24).
+    uint256 internal constant TX_GAS_LIMIT_CAP = 16_777_216;
+    uint256 internal constant VOTER_BALANCE = 100;
+    uint256 internal constant CAST_BATCH_SIZE = 25;
+    uint32 internal constant FINALIZE_BATCH_SIZE = 25;
+
+    function setUp() public virtual override {
+        FeaturedVotingContractTest.setUp();
+    }
+
+    function _longestKey(uint256 seed) internal pure returns (bytes memory) {
+        bytes memory key =
+            abi.encodePacked(bytes1(0x04), keccak256(abi.encode(seed)), keccak256(abi.encode(seed, seed)));
+        return key;
+    }
+
+    function _addCommunities(bytes[] memory keys) internal {
+        vm.startPrank(votingContract);
+        for (uint256 i = 0; i < keys.length; i++) {
+            directoryContract.addCommunity(keys[i]);
+        }
+        vm.stopPrank();
+    }
+
+    function _castOneVotePerCandidate(bytes[] memory keys, uint256 from) internal {
+        uint256 remaining = keys.length - from;
+        while (remaining > 0) {
+            uint256 size = remaining < CAST_BATCH_SIZE ? remaining : CAST_BATCH_SIZE;
+            FeaturedVotingContract.SignedVote[] memory votes = new FeaturedVotingContract.SignedVote[](size);
+            for (uint256 i = 0; i < size; i++) {
+                uint256 index = keys.length - remaining + i;
+                (address voter, uint256 voterKey) = makeAddrAndKey(string.concat("voter", vm.toString(index)));
+                _ensureVoteTokens(voter, VOTER_BALANCE);
+                votes[i] = _createSignedVote(voterKey, voter, keys[index], VOTER_BALANCE, block.timestamp);
+            }
+            featuredVotingContract.castVotes(votes);
+            remaining -= size;
+        }
+    }
+
+    /// @dev Makes the next call pay cold storage costs, as it would in its own transaction.
+    function _coolContracts() internal {
+        VmCool(address(vm)).cool(address(featuredVotingContract));
+        VmCool(address(vm)).cool(address(directoryContract));
+        VmCool(address(vm)).cool(address(mockSNT));
+    }
+
+    function test_RevertWhen_InitializeKeyTooLong() public {
+        bytes memory key = abi.encodePacked(_longestKey(0), bytes1(0x00));
+        vm.prank(votingContract);
+        directoryContract.addCommunity(key);
+
+        vm.expectRevert(bytes("community key too long"));
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(key, 100);
+    }
+
+    function test_CastVotes_EmitCommunityKeyTooLong() public {
+        bytes memory key = abi.encodePacked(_longestKey(0), bytes1(0x00));
+        vm.startPrank(votingContract);
+        directoryContract.addCommunity(communityIDs[0]);
+        directoryContract.addCommunity(key);
+        vm.stopPrank();
+
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(communityIDs[0], 100);
+
+        FeaturedVotingContract.SignedVote[] memory votes = new FeaturedVotingContract.SignedVote[](1);
+        votes[0] = _createSignedVote(bobsKey, bob, key, 100, block.timestamp);
+
+        vm.expectEmit(false, false, false, true);
+        emit CommunityKeyTooLong(key, bob);
+        featuredVotingContract.castVotes(votes);
+
+        assertEq(featuredVotingContract.getVotesByVotingId(1).length, 1);
+    }
+
+    function test_CastVotes_EmitTooManyCandidates() public {
+        uint256 maxCandidates = featuredVotingContract.MAX_CANDIDATES_PER_VOTING();
+        bytes[] memory keys = new bytes[](maxCandidates + 1);
+        for (uint256 i = 0; i < keys.length; i++) {
+            keys[i] = _longestKey(i);
+        }
+        _addCommunities(keys);
+
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(keys[0], 100);
+
+        bytes[] memory capped = new bytes[](maxCandidates);
+        for (uint256 i = 0; i < maxCandidates; i++) {
+            capped[i] = keys[i];
+        }
+        _castOneVotePerCandidate(capped, 1);
+        assertEq(featuredVotingContract.candidatesCountByVotingID(1), maxCandidates);
+
+        _ensureVoteTokens(alice, 100);
+        FeaturedVotingContract.SignedVote[] memory votes = new FeaturedVotingContract.SignedVote[](2);
+        votes[0] = _createSignedVote(alicesKey, alice, keys[maxCandidates], 100, block.timestamp);
+        votes[1] = _createSignedVote(alicesKey, alice, keys[0], 100, block.timestamp);
+
+        vm.expectEmit(false, false, false, true);
+        emit TooManyCandidates(keys[maxCandidates], alice);
+        vm.expectEmit(false, false, false, true);
+        emit VoteCast(keys[0], alice);
+        featuredVotingContract.castVotes(votes);
+
+        assertEq(featuredVotingContract.candidatesCountByVotingID(1), maxCandidates);
+        assertEq(featuredVotingContract.getVotesByVotingId(1).length, maxCandidates + 1);
+    }
+
+    function test_FinalizeVoting_WorstCaseFitsInOneTransaction() public {
+        uint256 maxCandidates = featuredVotingContract.MAX_CANDIDATES_PER_VOTING();
+        bytes[] memory keys = new bytes[](maxCandidates);
+        for (uint256 i = 0; i < maxCandidates; i++) {
+            keys[i] = _longestKey(i);
+        }
+        _addCommunities(keys);
+
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(keys[0], 100);
+        _castOneVotePerCandidate(keys, 1);
+
+        skip(votingWithVerificationLength + 1);
+        vm.roll(block.number + 1);
+
+        // First call: discards a full cast-time tally before counting its batch.
+        _coolContracts();
+        uint256 gasBefore = gasleft();
+        featuredVotingContract.finalizeVoting(1);
+        uint256 firstCallGas = gasBefore - gasleft();
+
+        uint32 remaining = uint32(maxCandidates) - 1;
+        while (remaining > 1) {
+            uint32 size = remaining - 1 < FINALIZE_BATCH_SIZE ? remaining - 1 : FINALIZE_BATCH_SIZE;
+            featuredVotingContract.finalizeVoting(size);
+            remaining -= size;
+        }
+
+        // Last call: counts a vote for a new candidate, then scans every candidate and selects the winners.
+        _coolContracts();
+        gasBefore = gasleft();
+        featuredVotingContract.finalizeVoting(1);
+        uint256 lastCallGas = gasBefore - gasleft();
+
+        emit log_named_uint("first finalizeVoting call gas", firstCallGas);
+        emit log_named_uint("last finalizeVoting call gas", lastCallGas);
+        assertLt(firstCallGas, TX_GAS_LIMIT_CAP);
+        assertLt(lastCallGas, TX_GAS_LIMIT_CAP);
+        assertTrue(_getVoting(0).evaluated);
+        assertGt(directoryContract.getFeaturedCommunities().length, 0);
+    }
+}
+
+contract VoteLookupTest is FeaturedVotingContractTest {
+    function setUp() public virtual override {
+        FeaturedVotingContractTest.setUp();
+    }
+
+    function test_GetVotesCountAndIsVoteRecorded() public {
+        vm.startPrank(votingContract);
+        directoryContract.addCommunity(communityIDs[0]);
+        directoryContract.addCommunity(communityIDs[1]);
+        vm.stopPrank();
+
+        assertEq(featuredVotingContract.getVotesCountByVotingId(1), 0);
+
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(communityIDs[0], 100);
+
+        _ensureVoteTokens(alice, 100);
+        FeaturedVotingContract.SignedVote[] memory votes = new FeaturedVotingContract.SignedVote[](1);
+        votes[0] = _createSignedVote(alicesKey, alice, communityIDs[1], 100, block.timestamp);
+        featuredVotingContract.castVotes(votes);
+
+        assertEq(featuredVotingContract.getVotesCountByVotingId(1), 2);
+        assertTrue(featuredVotingContract.isVoteRecorded(1, communityIDs[0], bob));
+        assertTrue(featuredVotingContract.isVoteRecorded(1, communityIDs[1], alice));
+        assertFalse(featuredVotingContract.isVoteRecorded(1, communityIDs[0], alice));
+        assertFalse(featuredVotingContract.isVoteRecorded(2, communityIDs[1], alice));
+    }
+
+    function test_CastVotes_OutOfOrderBallotsAreAllRecorded() public {
+        vm.startPrank(votingContract);
+        directoryContract.addCommunity(communityIDs[0]);
+        directoryContract.addCommunity(communityIDs[1]);
+        vm.stopPrank();
+
+        vm.prank(bob);
+        featuredVotingContract.initializeVoting(communityIDs[0], 100);
+
+        _ensureVoteTokens(alice, 200);
+        FeaturedVotingContract.SignedVote memory earlier =
+            _createSignedVote(alicesKey, alice, communityIDs[0], 100, block.timestamp);
+        FeaturedVotingContract.SignedVote memory later =
+            _createSignedVote(alicesKey, alice, communityIDs[1], 100, block.timestamp);
+
+        // Another wallet submits the later ballot first.
+        FeaturedVotingContract.SignedVote[] memory batch = new FeaturedVotingContract.SignedVote[](1);
+        batch[0] = later;
+        featuredVotingContract.castVotes(batch);
+
+        // A client that skips recorded ballots then submits the earlier one instead of resending the later one.
+        assertTrue(featuredVotingContract.isVoteRecorded(1, communityIDs[1], alice));
+        assertFalse(featuredVotingContract.isVoteRecorded(1, communityIDs[0], alice));
+        batch[0] = earlier;
+        vm.expectEmit(false, false, false, true);
+        emit VoteCast(communityIDs[0], alice);
+        featuredVotingContract.castVotes(batch);
+
+        assertEq(featuredVotingContract.getVotesCountByVotingId(1), 3);
     }
 }

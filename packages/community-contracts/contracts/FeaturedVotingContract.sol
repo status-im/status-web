@@ -50,6 +50,13 @@ contract FeaturedVotingContract is Ownable2Step {
     event InvalidSignature(bytes community, address voter);
     event CommunityFeaturedRecently(bytes community, address voter);
     event CommunityNotInDirectory(bytes community, address voter); // TODO: use me
+    event CommunityKeyTooLong(bytes community, address voter);
+    event TooManyCandidates(bytes community, address voter);
+
+    /// @dev Length of an uncompressed secp256k1 public key, the longest form a community key takes.
+    uint256 public constant MAX_COMMUNITY_KEY_LENGTH = 65;
+    /// @dev Bounds the per-candidate loops in `finalizeVoting` so a single call always fits in a transaction.
+    uint256 public constant MAX_CANDIDATES_PER_VOTING = 100;
 
     Directory public directory;
     MiniMeToken public token;
@@ -66,6 +73,8 @@ contract FeaturedVotingContract is Ownable2Step {
     mapping(uint256 => Vote[]) private votesByVotingID;
     mapping(uint256 => bytes[]) private featuredByVotingID;
     mapping(uint256 => mapping(bytes => mapping(address => bool))) private votersByCommunityByVotingID;
+    mapping(uint256 => mapping(bytes => bool)) private isCandidateByVotingID;
+    mapping(uint256 => uint256) public candidatesCountByVotingID;
 
     bytes32 private constant EIP712DOMAIN_TYPEHASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
@@ -131,7 +140,11 @@ contract FeaturedVotingContract is Ownable2Step {
     }
 
     function initializeVoting(bytes calldata publicKey, uint256 voteAmount) public {
-        require(votings.length == 0 || votings[votings.length - 1].finalized, "vote already ongoing");
+        require(
+            votings.length == 0 || (votings[votings.length - 1].finalized && votings[votings.length - 1].evaluated),
+            "vote already ongoing"
+        );
+        require(publicKey.length <= MAX_COMMUNITY_KEY_LENGTH, "community key too long");
         require(directory.isCommunityInDirectory(publicKey), "community not in directory");
         require(!isInCooldownPeriod(publicKey), "community has been featured recently");
         require(token.balanceOf(msg.sender) >= voteAmount, "not enough token");
@@ -139,6 +152,7 @@ contract FeaturedVotingContract is Ownable2Step {
         uint256 votingID = votings.length + 1;
 
         votersByCommunityByVotingID[votingID][publicKey][msg.sender] = true;
+        _addCandidate(votingID, publicKey);
         votesByVotingID[votingID].push(Vote({ voter: msg.sender, community: publicKey, sntAmount: voteAmount }));
         votings.push(
             Voting({
@@ -169,9 +183,14 @@ contract FeaturedVotingContract is Ownable2Step {
             require(voting.endAt < block.timestamp, "vote still ongoing");
             voting.finalized = true;
             voting.endAt = block.timestamp;
-            voting.endBlock = block.number;
+            // MiniMe checkpoints in the current block can still change after this call.
+            // Use a completed block so every finalization batch sees the same balances.
+            voting.endBlock = block.number - 1;
             voting.evaluatingPos = 0;
             voting.evaluated = false;
+            // Discard cast-time totals before recounting each vote at finalization.
+            communitiesVotesCount = 0;
+            delete communitiesVotes;
         }
 
         require(!voting.evaluated, "vote already finalized");
@@ -180,7 +199,20 @@ contract FeaturedVotingContract is Ownable2Step {
         if (voting.evaluated) {
             bytes[] storage featured = featuredByVotingID[voting.id];
 
+            // A community may have been removed while votes were evaluated in batches.
+            for (uint256 i = 0; i < communitiesVotesCount; i++) {
+                if (
+                    communitiesVotes[i].totalSntAmount > 0
+                        && !directory.isCommunityInDirectory(communitiesVotes[i].community)
+                ) {
+                    communitiesVotes[i].totalSntAmount = 0;
+                }
+            }
+
             for (uint256 i = 0; i < featuredPerVotingCount; i++) {
+                if (communitiesVotesCount == 0) {
+                    break;
+                }
                 uint256 highestIndex = 0;
 
                 for (uint256 j = 1; j < communitiesVotesCount; j++) {
@@ -226,6 +258,14 @@ contract FeaturedVotingContract is Ownable2Step {
 
     function getVotesByVotingId(uint256 votingID) public view returns (Vote[] memory) {
         return votesByVotingID[votingID];
+    }
+
+    function getVotesCountByVotingId(uint256 votingID) public view returns (uint256) {
+        return votesByVotingID[votingID].length;
+    }
+
+    function isVoteRecorded(uint256 votingID, bytes calldata community, address voter) public view returns (bool) {
+        return votersByCommunityByVotingID[votingID][community][voter];
     }
 
     function _min(uint256 a, uint256 b) private pure returns (uint256) {
@@ -304,7 +344,17 @@ contract FeaturedVotingContract is Ownable2Step {
         }
     }
 
+    function _addCandidate(uint256 votingID, bytes calldata community) private {
+        isCandidateByVotingID[votingID][community] = true;
+        candidatesCountByVotingID[votingID]++;
+    }
+
     function _castVote(SignedVote calldata vote) private returns (bool) {
+        if (vote.community.length > MAX_COMMUNITY_KEY_LENGTH) {
+            emit CommunityKeyTooLong(vote.community, vote.voter);
+            return false;
+        }
+
         if (!verifySignature(vote)) {
             emit InvalidSignature(vote.community, vote.voter);
             return false;
@@ -330,6 +380,14 @@ contract FeaturedVotingContract is Ownable2Step {
         if (votersByCommunityByVotingID[voting.id][vote.community][vote.voter]) {
             emit AlreadyVoted(vote.community, vote.voter);
             return false;
+        }
+
+        if (!isCandidateByVotingID[voting.id][vote.community]) {
+            if (candidatesCountByVotingID[voting.id] >= MAX_CANDIDATES_PER_VOTING) {
+                emit TooManyCandidates(vote.community, vote.voter);
+                return false;
+            }
+            _addCandidate(voting.id, vote.community);
         }
 
         votersByCommunityByVotingID[voting.id][vote.community][vote.voter] = true;
