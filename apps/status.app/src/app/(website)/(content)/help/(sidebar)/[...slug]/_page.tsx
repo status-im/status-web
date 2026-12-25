@@ -141,6 +141,7 @@ export default async function HelpDetailPage(props: Props) {
         lastEdited: doc.lastEdited,
         author: doc.author,
         image: doc.image,
+        path: `/help/${slug.join('/')}`,
       })
 
   return (

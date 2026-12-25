@@ -2,9 +2,11 @@ import { Avatar } from '@status-im/components'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 
+import { JSONLDScript } from '~/utils/json-ld'
 import { Body } from '~components/body'
 import { Breadcrumbs } from '~components/breadcrumbs'
 import { getPostsByAuthorSlug } from '~website/_lib/ghost'
+import { buildAuthorProfileStructuredData } from '~website/blog/_utils/structured-data'
 
 import { BlogPager } from './blog-pager'
 import { PostGrid } from './post-grid'
@@ -34,6 +36,10 @@ export async function AuthorArchive(props: Props) {
 
   return (
     <Body>
+      {/* Later pages continue the list; the first one is the profile. */}
+      {page === 1 && (
+        <JSONLDScript schema={buildAuthorProfileStructuredData(author)} />
+      )}
       <Breadcrumbs
         items={[
           {

@@ -4,6 +4,8 @@ import { Text } from '@status-im/components'
 import { notFound } from 'next/navigation'
 import { getTranslations } from 'next-intl/server'
 
+import { JSONLDScript } from '~/utils/json-ld'
+import { buildCollectionPageStructuredData } from '~/utils/structured-data'
 import { Body } from '~components/body'
 import { Breadcrumbs } from '~components/breadcrumbs'
 import { getPostsByTagSlug } from '~website/_lib/ghost'
@@ -39,6 +41,16 @@ export async function TagArchive(props: Props) {
 
   return (
     <Body>
+      {/* Later pages continue this list; the first one is the collection. */}
+      {page === 1 && (
+        <JSONLDScript
+          schema={buildCollectionPageStructuredData({
+            name,
+            description: tag.description,
+            path: basePath,
+          })}
+        />
+      )}
       <Breadcrumbs
         items={[
           {

@@ -3,6 +3,8 @@ import { EditIcon } from '@status-im/icons/12'
 import { cx } from 'class-variance-authority'
 import { notFound } from 'next/navigation'
 
+import { JSONLDScript } from '~/utils/json-ld'
+import { buildSpecDocStructuredData } from '~/utils/structured-data'
 import { Metadata } from '~app/_metadata'
 import { formatDate } from '~app/_utils/format-time'
 import { allSpecsDocs } from '~content'
@@ -73,6 +75,15 @@ export default async function SpecsDetailPage(props: Props) {
 
   return (
     <div className="flex min-w-0 flex-1 justify-center gap-[113px] px-5 py-12 xl:pb-30 xl:pt-20">
+      <JSONLDScript
+        schema={buildSpecDocStructuredData({
+          title: doc.title,
+          raw: doc.body.raw,
+          lastEdited: doc.lastEdited,
+          authors,
+          path: `/specs/${slug.join('/')}`,
+        })}
+      />
       {/* Content */}
       <div className="container-specs w-full">
         {/* header */}
