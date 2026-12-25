@@ -1,5 +1,9 @@
+/**
+ * `title` is optional: a page whose own title already reads well only needs a
+ * description, and leaving the title out keeps the browser tab as it is.
+ */
 type SeoOverride = {
-  title: string
+  title?: string
   description: string
 }
 
@@ -83,6 +87,10 @@ export const SEO_OVERRIDES: Record<string, SeoOverride> = {
     title: 'Privacy Policy for Status Private Messaging App Tools',
     description:
       'Understand exactly what limited diagnostics the application gathers. Review how we protect user anonymity and handle third-party integrations securely.',
+  },
+  '/legal/privacy-notice': {
+    description:
+      'How IFT collects, uses and retains the personal data in job applications sent through the Status website, and the rights you have over that data.',
   },
   '/insights/epics': {
     title: 'App Development Epics: Open Source Web3 App Status',
@@ -1348,6 +1356,38 @@ export const SEO_OVERRIDES: Record<string, SeoOverride> = {
     title: 'About Crypto Wallet Accounts and Public Address Data',
     description:
       'Understand cryptographic derivation logic clearly. Learn how one master seed phrase generates infinite unique public addresses across multiple blockchains.',
+  },
+
+  // Help articles whose own title stays; they only lacked a description.
+  '/help/communities/understand-throwaway-profiles-in-status-web': {
+    description:
+      'A throwaway profile is a disposable Status profile for joining communities in Status Web without revealing your identity. Learn when to use one.',
+  },
+  '/help/communities/use-a-throwaway-profile-in-status-web': {
+    description:
+      'Use a throwaway profile to take part in a Status Web community without revealing your identity or linking any other Status profile you have.',
+  },
+  '/help/profile/common-issues-when-the-community-s-control-node-is-offline': {
+    description:
+      "See what stops working for your members when your community's control node is offline, from message history to join requests and token checks.",
+  },
+  '/help/wallet/work-with-collectibles': {
+    description:
+      'Collectibles, also known as NFTs, are unique digital assets you can own and use. Learn how to view, mint and send collectibles in the Status app.',
+  },
+
+  // Blog posts that open with an embed, so Ghost has no excerpt for them.
+  '/blog/token-economics-research-sticker-market': {
+    description:
+      'Token economics research from Status on the Sticker Market, published as an interactive document that runs in your browser.',
+  },
+  '/blog/token-economics-ens-usernames': {
+    description:
+      'Token economics research from Status on ENS usernames, published as an interactive document that runs in your browser.',
+  },
+  '/blog/town-hall-61-july-22-2020': {
+    description:
+      'Watch the recording of Status Town Hall #61, held on July 6, 2020.',
   },
 }
 

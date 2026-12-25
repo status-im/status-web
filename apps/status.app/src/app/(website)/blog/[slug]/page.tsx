@@ -15,7 +15,7 @@ import rehypeReact, { type Options } from 'rehype-react'
 import { unified } from 'unified'
 
 import { clientEnv } from '~/config/env.client.mjs'
-import { SITE_LOGO_URL } from '~/config/site'
+import { SITE_LOGO_URL, SITE_URL } from '~/config/site'
 import { jsonLD, JSONLDScript } from '~/utils/json-ld'
 import { Metadata, toMetaDescription } from '~app/_metadata'
 import { formatDate } from '~app/_utils/format-time'
@@ -33,6 +33,11 @@ import { PostAuthor } from '~website/blog/_components/post-author'
 import { PostCard } from '~website/blog/_components/post-card'
 import { PostTag } from '~website/blog/_components/post-tag'
 import { getPostFAQItems } from '~website/blog/_utils/faq'
+import {
+  getPostArticleMetadata,
+  getPostExcerpt,
+  getPostSocialImage,
+} from '~website/blog/_utils/post-metadata'
 
 import type { PostOrPage } from '@tryghost/content-api'
 
@@ -81,17 +86,25 @@ export async function generateMetadata({ params }: Props) {
     })
   }
 
+  const socialImage = getPostSocialImage(post)
+  const article = getPostArticleMetadata(post, SITE_URL)
+
   return Metadata({
     title: post.title!,
-    description: toMetaDescription(post.custom_excerpt ?? post.excerpt),
+    description: toMetaDescription(getPostExcerpt(post)),
     alternates: {
       canonical: `/blog/${slug}`,
     },
+    ...(article.author && { authors: [article.author] }),
     openGraph: {
       type: 'article',
       title: post.og_title ?? undefined,
       description: post.og_description ?? undefined,
-      images: [post.og_image ?? post.feature_image!],
+      publishedTime: article.publishedTime,
+      modifiedTime: article.modifiedTime,
+      ...(article.author && { authors: [article.author.url] }),
+      // Without an image of its own, a post keeps the site-wide one.
+      ...(socialImage && { images: [socialImage] }),
     },
   })
 }
