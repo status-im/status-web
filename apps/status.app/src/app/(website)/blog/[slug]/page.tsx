@@ -15,7 +15,6 @@ import rehypeReact, { type Options } from 'rehype-react'
 import { unified } from 'unified'
 
 import { clientEnv } from '~/config/env.client.mjs'
-import { SITE_LOGO_URL } from '~/config/site'
 import { jsonLD, JSONLDScript } from '~/utils/json-ld'
 import { Metadata, toMetaDescription } from '~app/_metadata'
 import { formatDate } from '~app/_utils/format-time'
@@ -33,6 +32,7 @@ import { PostAuthor } from '~website/blog/_components/post-author'
 import { PostCard } from '~website/blog/_components/post-card'
 import { PostTag } from '~website/blog/_components/post-tag'
 import { getPostFAQItems } from '~website/blog/_utils/faq'
+import { buildPostArticleStructuredData } from '~website/blog/_utils/structured-data'
 
 import type { PostOrPage } from '@tryghost/content-api'
 
@@ -180,21 +180,7 @@ export default async function BlogDetailPage(props: Props) {
 
   const url = `${baseUrl()}${asPath}`
   const shareUrl = encodeURIComponent(url)
-  const articleSchema = jsonLD.article({
-    headline: post.title!,
-    description: post.excerpt ?? undefined,
-    image: post.feature_image ?? undefined,
-    datePublished: post.published_at ?? undefined,
-    dateModified: post.updated_at ?? post.published_at ?? undefined,
-    author: {
-      name: author.name ?? author.slug,
-      type: 'Person',
-    },
-    publisher: {
-      name: 'Status',
-      logo: SITE_LOGO_URL,
-    },
-  })
+  const articleSchema = buildPostArticleStructuredData(post)
   const faqSchema =
     faqItems.length > 0
       ? jsonLD.faqPage({
