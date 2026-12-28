@@ -3,6 +3,7 @@
 Reference for the parts of [status-web](..) that span more than one app or package. Anything owned by a single workspace lives in that workspace's `README.md` and in its `docs/` folder when it has one; the root [README.md](../README.md) lists every app and package.
 
 - [architecture.md](architecture.md): apps vs packages, which app uses which package, the Status API, and how content reaches each site.
+- [ci.md](ci.md): the CI workflow, its Turbo cache, and what a task hash has to cover.
 - [deployment.md](deployment.md): the Jenkins pipelines, the `deploy-*` branches, Vercel previews, extension releases and where npm publishing stands.
 - [hardware-wallet-qr-signing.md](hardware-wallet-qr-signing.md): how hardware wallets sign over ERC-4527 QR codes, in the extension and for dApps, and how their nonces are held across the exchange.
 

@@ -35,8 +35,11 @@ Run everything from the repo root on Node 22 and pnpm 9.12.3. Use
 `pnpm dev` runs `pnpm install` first (the `predev` hook), then the `dev`, `dev:next` and
 `dev:content` tasks of every app and `@status-im/*` package. `pnpm build` and `pnpm test` skip
 `e2e`; `pnpm lint` includes it; `pnpm typecheck` runs every workspace's `typecheck` script. CI runs
-build, typecheck, lint, `pnpm format --check` and test, so format any file you touch, Markdown
-included.
+build, typecheck, lint and test. It does not check formatting, so run Prettier on any file you touch,
+Markdown included.
+
+Turbo caches build, lint, typecheck and test, in CI across runs. When a task starts reading a file or
+an env var from outside its package, declare it in `turbo.json`; see [docs/ci.md](docs/ci.md).
 
 ## Submodules
 
@@ -94,5 +97,6 @@ Update the matching doc in the same PR when you change behaviour, commands, env 
 
 - [docs/README.md](docs/README.md): index of the cross-cutting docs.
 - [docs/architecture.md](docs/architecture.md): which app uses which package, content pipelines, extensions.
+- [docs/ci.md](docs/ci.md): the CI workflow, its Turbo cache, what a task hash covers.
 - [docs/deployment.md](docs/deployment.md): Jenkins, Vercel, extension releases, npm packages.
 - Each workspace has its own `README.md` and, where rules exist, `AGENTS.md`.

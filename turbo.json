@@ -11,6 +11,7 @@
         "build/**",
         "out/**",
         ".next/**",
+        "!.next/cache/**",
         ".contentlayer/**"
       ]
     },
@@ -18,9 +19,16 @@
       "cache": false,
       "persistent": true
     },
-    "lint": {},
-    "typecheck": {},
-    "test": {},
+    "lint": {
+      "dependsOn": ["^build"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "sources": {},
     "clean": {
       "cache": false
     },
@@ -36,7 +44,7 @@
     "@status-im/community-dapp#build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**"],
-      "passThroughEnv": [
+      "env": [
         "ENV",
         "VOTING_CONTRACT",
         "DIRECTORY_CONTRACT",
@@ -63,11 +71,14 @@
       "dependsOn": ["^build"],
       "outputs": [
         ".next/**",
+        "!.next/cache/**",
         ".contentlayer/**",
-        "public/blog-search-index.json"
+        "public/blog-search-index.json",
+        "public/blog-maintenance.html"
       ],
-      "env": ["ALLOW_EMPTY_BLOG_SEARCH_INDEX", "BLOG_MAINTENANCE_MODE"],
-      "passThroughEnv": [
+      "env": [
+        "ALLOW_EMPTY_BLOG_SEARCH_INDEX",
+        "BLOG_MAINTENANCE_MODE",
         "NEXT_PUBLIC_GHOST_API_URL",
         "NEXT_PUBLIC_GHOST_API_KEY",
         "NEXT_PUBLIC_INFURA_API_KEY",
@@ -75,14 +86,13 @@
         "INFURA_API_KEY",
         "GREENHOUSE_API_KEY",
         "GREENHOUSE_STATUS_BOARD_ID",
-        "GREENHOUSE_LOGOS_BOARD_ID",
-        "GITHUB_TOKEN"
+        "GREENHOUSE_LOGOS_BOARD_ID"
       ]
     },
     "status.network#build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "out/**"],
-      "passThroughEnv": [
+      "outputs": [".next/**", "!.next/cache/**", "out/**"],
+      "env": [
         "GHOST_API_URL",
         "GHOST_API_KEY",
         "NEXT_PUBLIC_GHOST_API_URL",
@@ -90,8 +100,60 @@
       ]
     },
     "get.status.app#build": {
+      "dependsOn": ["^build", "status.app#sources"],
+      "outputs": [".next/**", "!.next/cache/**", "out/**"]
+    },
+    "@status-im/colors#typecheck": {
+      "dependsOn": ["build"]
+    },
+    "@status-im/components#typecheck": {
+      "dependsOn": ["build"]
+    },
+    "@status-im/ethereum-provider#typecheck": {
+      "dependsOn": ["build"]
+    },
+    "@status-im/icons#typecheck": {
+      "dependsOn": ["build"]
+    },
+    "@status-im/js#typecheck": {
+      "dependsOn": ["build"]
+    },
+    "@status-im/status-network#typecheck": {
+      "dependsOn": ["build"]
+    },
+    "@status-im/wallet#typecheck": {
+      "dependsOn": ["build"]
+    },
+    "@status-im/community-contracts#test": {
+      "dependsOn": ["build"]
+    },
+    "get.status.app#lint": {
+      "dependsOn": ["^build", "status.app#sources"]
+    },
+    "hub#generate:legal-dates": {
+      "cache": false,
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/status.network/content/legal/**",
+        "$TURBO_ROOT$/apps/status.network/content/legal-external/*.md"
+      ]
+    },
+    "hub#build": {
+      "dependsOn": ["^build", "generate:legal-dates"],
+      "outputs": [".next/**", "!.next/cache/**", "out/**"]
+    },
+    "hub#lint": {
+      "dependsOn": ["^build", "generate:legal-dates"]
+    },
+    "@status-im/status-network#build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "out/**"]
+      "outputs": ["dist/**"],
+      "env": ["!NEXT_PUBLIC_*"]
+    },
+    "@status-im/wallet#build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"],
+      "env": ["!NEXT_PUBLIC_*"]
     },
     "comment_build:content": {
       "cache": true,
@@ -106,5 +168,14 @@
     }
   },
   "globalEnv": ["GITHUB_TOKEN"],
-  "globalDependencies": ["tsconfig.base.json"]
+  "globalDependencies": [
+    ".editorconfig",
+    ".github/actions/setup/action.yml",
+    ".node-version",
+    ".npmrc",
+    ".prettierrc",
+    "tailwind.config.ts",
+    "tsconfig.base.json",
+    "tsconfig.json"
+  ]
 }
