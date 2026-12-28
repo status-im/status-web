@@ -52,12 +52,6 @@ pnpm clean
 
 Tag every test with exactly one of them. `wallet-flows` greps `/@wallet(?![\w-])/`, so a `@wallet-send` or `@wallet-swap` test stays out of the MetaMask flows.
 
-## CI
-
-[`e2e.yml`](../.github/workflows/e2e.yml) runs the Hub suite and [`e2e-wallet.yml`](../.github/workflows/e2e-wallet.yml) runs the wallet extension suite (`wallet-send` and `wallet-swap`), on pull requests and on pushes to `develop`. Each one starts only when the change matches its `paths` list: the app, its workspace dependencies, the root configuration, and `e2e/` without the files of the other suites. Markdown and `vercel.json` never start them. To run one by hand, use `gh workflow run e2e.yml --ref <branch>`.
-
-Each job installs only the workspaces its suite needs, without their install scripts, and builds the packages with `vite build` alone, without type declarations. `HUB_DEPS_BUILT=1` tells Playwright to skip its own build of the Hub's dependencies. The Anvil forks and the browser download run as background steps while the packages build, and a failure in one of them fails the job at the wait step before the tests.
-
 ## status.app
 
 The status.app suite has its own config, [`playwright.status-app.config.ts`](./playwright.status-app.config.ts), and starts no server. Start one yourself and point `STATUS_APP_URL` at it, or at a deployed site:
@@ -87,6 +81,12 @@ GITHUB_TOKEN=$(gh auth token) STATUS_APP_URL=https://status.app pnpm test:status
 Before the first test, [`global-setup.sites.ts`](./global-setup.sites.ts) requests each deployed base URL of the selected projects up to three times, 10 seconds each, with the `x-e2e-bypass` header for the status.app origin when `E2E_BYPASS_TOKEN` is set. If a site sends no response at all, the run stops there with one error instead of every test waiting out its navigation timeout. Any HTTP status counts as an answer, and local targets are skipped. The static-export suite uses the same setup, and the Hub suite runs the check from [`global-setup.ts`](./global-setup.ts) when `BASE_URL` is deployed.
 
 [`dependabot.yml`](../.github/dependabot.yml) checks every day and opens a PR when a new Playwright release is at least 3 days old, so the suite follows Playwright's browser builds. [`playwright-reviewers.yml`](../.github/workflows/playwright-reviewers.yml) then requests reviews from the logins in its `REVIEWERS` variable, so they get notified. It runs on `pull_request` when a PR is opened or reopened; Dependabot runs get a read-only token, and the job's `permissions` raise it so it can request reviews. The daily workflow also runs on any pull request that touches `e2e/package.json` or `e2e-daily.yml`, so an upgrade PR is tested against production before you merge it by hand. The report job skips pull request runs, and each ref gets its own concurrency group, so a PR run does not queue behind the daily run. Dependabot PRs only read Dependabot secrets, so once `E2E_BYPASS_TOKEN` exists, add it there too.
+
+## CI
+
+[`e2e.yml`](../.github/workflows/e2e.yml) runs the Hub suite and [`e2e-wallet.yml`](../.github/workflows/e2e-wallet.yml) runs the wallet extension suite (`wallet-send` and `wallet-swap`), on pull requests and on pushes to `develop`. Each one starts only when the change matches its `paths` list: the app, its workspace dependencies, the root configuration, and `e2e/` without the files of the other suites. Markdown and `vercel.json` never start them. To run one by hand, use `gh workflow run e2e.yml --ref <branch>`.
+
+Each job installs only the workspaces its suite needs, without their install scripts, and builds the packages with `vite build` alone, without type declarations. `HUB_DEPS_BUILT=1` tells Playwright to skip its own build of the Hub's dependencies. The Anvil forks and the browser download run as background steps while the packages build, and a failure in one of them fails the job at the wait step before the tests.
 
 ## Anvil forks
 
