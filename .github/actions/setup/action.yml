@@ -1,0 +1,37 @@
+name: Setup
+description: Install Node, pnpm, the workspace packages and Foundry, and restore the Turbo cache
+
+inputs:
+  turbo-cache:
+    description: Name of the Turbo cache to restore
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .node-version
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - uses: foundry-rs/foundry-toolchain@v1
+      with:
+        version: v1.5.1
+        cache: false
+
+    - uses: actions/cache/restore@v4
+      with:
+        path: .turbo/cache
+        key: turbo-${{ inputs.turbo-cache }}-${{ runner.os }}-${{ github.sha }}
+        restore-keys: turbo-${{ inputs.turbo-cache }}-${{ runner.os }}-
+
+    - name: Drop Turbo cache entries older than 7 days
+      shell: bash
+      run: |
+        mkdir -p .turbo/cache
+        find .turbo/cache -type f -mtime +6 -print -delete

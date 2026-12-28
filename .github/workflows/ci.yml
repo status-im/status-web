@@ -7,51 +7,90 @@ on:
     types: [opened, synchronize]
   workflow_call:
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   INFURA_API_KEY: ''
+  TURBO_RUN_SUMMARY: 'true'
 
 jobs:
   build:
-    name: Build and Test
-    timeout-minutes: 30
+    name: Build ${{ matrix.name }}
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: status.app
+            filter: --filter=status.app
+          - name: other-apps
+            filter: --filter=@status-im/* --filter=./apps/* --filter=!status.app
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Check out submodules
+        id: submodules
+        background: true
+        run: git submodule update --init --recursive --depth 1 --jobs 8
+
+      - name: Setup
+        uses: ./.github/actions/setup
+        with:
+          turbo-cache: build-${{ matrix.name }}
+
+      - wait: submodules
+
+      - name: Build
+        run: pnpm exec turbo run build ${{ matrix.filter }}
+
+      - name: Save Turbo cache
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/save-turbo-cache
+        with:
+          turbo-cache: build-${{ matrix.name }}
+
+  checks:
+    name: Lint, typecheck and test
+    timeout-minutes: 10
     runs-on: ubuntu-latest
 
     steps:
       - name: Check out code
         uses: actions/checkout@v4
+
+      - name: Check out submodules
+        id: submodules
+        background: true
+        run: git submodule update --init --recursive --depth 1 --jobs 8
+
+      - name: Setup
+        uses: ./.github/actions/setup
         with:
-          fetch-depth: 0
+          turbo-cache: checks
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - wait: submodules
+
+      - name: Lint, typecheck and test
+        run: pnpm exec turbo run lint typecheck test e2e#lint e2e#typecheck --filter=@status-im/* --filter=./apps/*
+
+      - name: Save Turbo cache
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/save-turbo-cache
         with:
-          version: 9.12.3
+          turbo-cache: checks
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22.17.0
-          cache: 'pnpm'
+  build-and-test:
+    name: Build and Test
+    needs: [build, checks]
+    if: always()
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Initialize submodules
-        run: git submodule update --init --recursive
-
-      - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@v1
-        with:
-          version: v1.5.1
-
-      - name: Build
-        run: pnpm build
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Lint
-        run: pnpm lint && pnpm format --check
-
-      - name: Test
-        run: pnpm test
+    steps:
+      - name: Check results
+        run: test '${{ needs.build.result }} ${{ needs.checks.result }}' = 'success success'

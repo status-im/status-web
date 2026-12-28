@@ -1,0 +1,28 @@
+name: Save Turbo cache
+description: Save the Turbo cache entries of this run when a task was not cached
+
+inputs:
+  turbo-cache:
+    description: Name of the Turbo cache to save
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Drop the entries this run did not use
+      id: prune
+      shell: bash
+      run: |
+        summary=$(ls -t .turbo/runs/*.json | head -1)
+        if [ "$(jq .execution.failed "$summary")" = 0 ]; then
+          jq -r '.tasks[].hash' "$summary" > "$RUNNER_TEMP/hashes"
+          find .turbo/cache -type f | { grep -vFf "$RUNNER_TEMP/hashes" || true; } | xargs -r rm
+        fi
+        du -sh .turbo/cache
+        echo "new=$(jq '[.tasks[] | select(.resolvedTaskDefinition.cache and .cache.status == "MISS" and .execution.exitCode == 0)] | length' "$summary")" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache/save@v4
+      if: steps.prune.outputs.new != '0'
+      with:
+        path: .turbo/cache
+        key: turbo-${{ inputs.turbo-cache }}-${{ runner.os }}-${{ github.sha }}
