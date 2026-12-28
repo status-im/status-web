@@ -21,6 +21,7 @@ Rules for agents working in `e2e/`. The root [AGENTS.md](../AGENTS.md) applies t
 - Assert on structure, not on copy that editors change (post titles, job names, headline text).
 - Check GitHub releases through `@helpers/github-releases`, never with requests to github.com: GitHub answers anonymous traffic there with 504s when it is under load.
 - A known site bug that logs a console error goes in `src/constants/status-app.ts` with a comment saying what is broken. Delete the entry when the bug is fixed.
+- New workspace dependency or cross-suite import: update `paths` in `.github/workflows/e2e.yml` or `e2e-wallet.yml`, or CI skips the suite.
 
 ## Caveats
 

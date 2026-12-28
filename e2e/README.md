@@ -2,7 +2,7 @@
 
 Playwright and TypeScript end-to-end tests for the [Status Network Hub](https://hub.status.network), the wallet extension and [status.app](https://status.app). Tags, projects and the dev servers each project needs are in [`playwright.config.ts`](./playwright.config.ts); page objects and fixtures are under [`src/`](./src).
 
-The default target is this repo's Hub: Playwright builds the Hub's workspace dependencies and starts `next dev` on `http://localhost:3003`, so a run covers the branch you are on. CI does the same on pull requests, `master` and `develop`. To test a deployed build instead, set `BASE_URL`, which is what stops the local server:
+The default target is this repo's Hub: Playwright builds the Hub's workspace dependencies and starts `next dev` on `http://localhost:3003`, so a run covers the branch you are on. To test a deployed build instead, set `BASE_URL`, which is what stops the local server:
 
 ```bash
 BASE_URL=https://hub.status.network pnpm test:smoke
@@ -51,6 +51,12 @@ pnpm clean
 `@smoke` runs in the `smoke` project (headless, no wallet), `@wallet` in `wallet-flows` (MetaMask, headed), and `@anvil` in `anvil` (headed, needs the forks). `@wallet-onboarding`, `@wallet-send` and `@wallet-swap` have their own projects, gated by `RUN_WALLET_ONBOARDING` and `RUN_WALLET_E2E`.
 
 Tag every test with exactly one of them. `wallet-flows` greps `/@wallet(?![\w-])/`, so a `@wallet-send` or `@wallet-swap` test stays out of the MetaMask flows.
+
+## CI
+
+[`e2e.yml`](../.github/workflows/e2e.yml) runs the Hub suite and [`e2e-wallet.yml`](../.github/workflows/e2e-wallet.yml) runs the wallet extension suite (`wallet-send` and `wallet-swap`), on pull requests and on pushes to `develop`. Each one starts only when the change matches its `paths` list: the app, its workspace dependencies, the root configuration, and `e2e/` without the files of the other suites. Markdown never starts them. To run one by hand, use `gh workflow run e2e.yml --ref <branch>`.
+
+Each job installs only the workspaces its suite needs. The Anvil forks and the browser download run as background steps while the packages build, and a failure in one of them fails the job at the wait step before the tests.
 
 ## status.app
 
