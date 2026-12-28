@@ -25,7 +25,9 @@ export function loadEnvConfig(): EnvConfig {
 
   const config: EnvConfig = {
     BASE_URL: process.env.BASE_URL ?? 'http://localhost:3003',
-    WALLET_SEED_PHRASE: process.env.WALLET_SEED_PHRASE ?? '',
+    WALLET_SEED_PHRASE: normalizeSeedPhrase(
+      process.env.WALLET_SEED_PHRASE ?? '',
+    ),
     WALLET_PASSWORD: process.env.WALLET_PASSWORD ?? '',
     METAMASK_EXTENSION_PATH: resolveExtensionPath(rootDir),
     METAMASK_VERSION:
@@ -42,6 +44,10 @@ export function loadEnvConfig(): EnvConfig {
 
   cachedConfig = config
   return config
+}
+
+function normalizeSeedPhrase(seedPhrase: string): string {
+  return seedPhrase.trim().toLowerCase().split(/\s+/).join(' ')
 }
 
 /**
@@ -76,7 +82,7 @@ function requireEnv(name: string): string {
 
 /** Require WALLET_SEED_PHRASE — only called when wallet tests actually run */
 export function requireWalletSeedPhrase(): string {
-  return requireEnv('WALLET_SEED_PHRASE')
+  return normalizeSeedPhrase(requireEnv('WALLET_SEED_PHRASE'))
 }
 
 /** Require WALLET_PASSWORD — only called when wallet tests actually run */
