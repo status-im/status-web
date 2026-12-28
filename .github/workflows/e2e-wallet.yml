@@ -91,7 +91,7 @@ jobs:
           MAINNET_FORK_URL: ${{ secrets.E2E_MAINNET_FORK_URL || 'https://ethereum-rpc.publicnode.com' }}
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --filter '{.}' --filter wallet... --filter api... --filter e2e...
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter wallet... --filter api... --filter e2e...
 
       - name: Install Playwright browsers
         id: browsers
@@ -101,7 +101,7 @@ jobs:
       # Build the wallet's workspace deps (dist/), then the extension itself in
       # dev mode so WXT_STATUS_API_URL points at the local apps/api (:3030).
       - name: Build wallet dependencies
-        run: pnpm exec turbo run build --filter=wallet^...
+        run: pnpm --filter 'wallet^...' --filter '!@status-im/eslint-config' exec vite build
 
       - name: Build wallet extension
         run: cd e2e && pnpm setup:wallet
@@ -112,7 +112,7 @@ jobs:
       # Playwright's webServer starts apps/api (:3030) + rpc-router (:8548) for the
       # wallet projects (no Hub, no MetaMask). Headed extension tests need xvfb.
       - name: Run wallet E2E tests
-        run: cd e2e && xvfb-run --auto-servernum -- pnpm exec playwright test --project=wallet-send --project=wallet-swap
+        run: cd e2e && xvfb-run --auto-servernum -- pnpm exec playwright test --project=wallet-send --project=wallet-swap --max-failures=2
         env:
           RUN_WALLET_E2E: '1'
           WALLET_SEED_PHRASE: ${{ secrets.E2E_WALLET_SEED_PHRASE }}

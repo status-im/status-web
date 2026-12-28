@@ -52,7 +52,7 @@ jobs:
 
       # The suite tests a deployed site, so only the e2e workspace is needed.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --filter e2e...
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter e2e...
 
       - name: Install Playwright browsers
         run: cd e2e && pnpm exec playwright install ${{ matrix.browser }} --only-shell

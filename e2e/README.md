@@ -56,7 +56,7 @@ Tag every test with exactly one of them. `wallet-flows` greps `/@wallet(?![\w-])
 
 [`e2e.yml`](../.github/workflows/e2e.yml) runs the Hub suite and [`e2e-wallet.yml`](../.github/workflows/e2e-wallet.yml) runs the wallet extension suite (`wallet-send` and `wallet-swap`), on pull requests and on pushes to `develop`. Each one starts only when the change matches its `paths` list: the app, its workspace dependencies, the root configuration, and `e2e/` without the files of the other suites. Markdown never starts them. To run one by hand, use `gh workflow run e2e.yml --ref <branch>`.
 
-Each job installs only the workspaces its suite needs. The Anvil forks and the browser download run as background steps while the packages build, and a failure in one of them fails the job at the wait step before the tests.
+Each job installs only the workspaces its suite needs, without their install scripts, and builds the packages with `vite build` alone, without type declarations. `HUB_DEPS_BUILT=1` tells Playwright to skip its own build of the Hub's dependencies. The Anvil forks and the browser download run as background steps while the packages build, and a failure in one of them fails the job at the wait step before the tests.
 
 ## status.app
 

@@ -51,8 +51,12 @@ const anvilLineaRpc =
   process.env.ANVIL_LINEA_RPC ||
   `http://localhost:${process.env.LINEA_FORK_PORT ?? '8546'}`
 
+const hubDepsBuild = process.env.HUB_DEPS_BUILT
+  ? ''
+  : 'pnpm -w exec turbo run build --filter=hub^... && '
+
 const hubWebServer = {
-  command: `pnpm -w exec turbo run build --filter=hub^... && pnpm --filter hub exec next dev --port ${hubPort}`,
+  command: `${hubDepsBuild}pnpm --filter hub exec next dev --port ${hubPort}`,
   url: baseURL,
   timeout: 240_000,
   reuseExistingServer: !process.env.CI,
