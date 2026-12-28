@@ -25,7 +25,7 @@ jobs:
   status-app:
     name: status.app (${{ matrix.environment }}, ${{ matrix.browser }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
 
     strategy:
       fail-fast: false
@@ -49,14 +49,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22.x
-          cache: pnpm
 
       # The suite tests a deployed site, so only the e2e workspace is needed.
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --filter e2e...
 
       - name: Install Playwright browsers
-        run: cd e2e && pnpm exec playwright install ${{ matrix.browser }} --with-deps
+        run: cd e2e && pnpm exec playwright install ${{ matrix.browser }} --only-shell
 
       - name: Run status.app E2E tests
         run: cd e2e && pnpm test:status-app --project=${{ matrix.browser }}
