@@ -89,9 +89,10 @@ export class WalletSendModalPage extends BasePage {
   /** The unlock button on the "Enter password" prompt shown before signing. */
   readonly passwordUnlockButton = this.page.getByRole('button', {
     name: 'Send Transaction',
+    exact: true,
   })
 
-  /** Wait for the "Enter password" prompt (shown on submit when the session is locked). */
+  /** Wait for the "Enter password" prompt (the wallet starts locked). */
   async waitForPasswordPrompt(): Promise<void> {
     await expect(this.passwordUnlockButton).toBeVisible({ timeout: 15_000 })
   }
@@ -103,22 +104,12 @@ export class WalletSendModalPage extends BasePage {
   }
 
   /**
-   * If the session isn't active, submitting prompts for the password before
-   * signing. Fill it if the prompt appears.
-   */
-  async passwordPromptIfShown(password: string): Promise<void> {
-    if (await this.passwordUnlockButton.isVisible().catch(() => false)) {
-      await this.enterPassword(password)
-    }
-  }
-
-  /**
    * Wait for the "Transaction signed and sent" toast — it appears right after
    * broadcast returns, so it's the precise success signal (the modal title also
    * hides, but transiently during signing/password, so it can't be used).
    */
   async waitForSuccess(): Promise<void> {
-    await expect(this.successToast).toBeVisible({ timeout: 30_000 })
+    await expect(this.successToast).toBeVisible()
   }
 
   /** Open the modal and fill it, leaving the submit button ready to click. */
@@ -129,10 +120,11 @@ export class WalletSendModalPage extends BasePage {
     await this.waitForSubmittable()
   }
 
-  /** Submit and clear the password prompt (does not wait for success). */
+  /** Submit and unlock the wallet (does not wait for success). */
   async submitAndUnlock(password: string): Promise<void> {
     await this.submit()
-    await this.passwordPromptIfShown(password)
+    await this.waitForPasswordPrompt()
+    await this.enterPassword(password)
   }
 
   /** Full happy-path send: open -> fill -> submit -> (password) -> success. */

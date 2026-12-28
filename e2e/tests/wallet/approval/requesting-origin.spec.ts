@@ -1,3 +1,4 @@
+import { WALLET_TEST_PASSWORD } from '@constants/wallet.js'
 import { expect, test } from '@fixtures/wallet/wallet-extension.fixture.js'
 
 import type { Page } from '@playwright/test'
@@ -10,7 +11,7 @@ test(
     tag: '@wallet-send',
   },
   async ({ walletContext, walletPage }, testInfo) => {
-    // walletPage completes onboarding before the dapp starts making requests.
+    // walletPage opens the onboarded wallet before the dapp starts making requests.
     await expect(walletPage).toHaveURL(/\/portfolio\/assets/)
 
     const dapp = await walletContext.newPage()
@@ -88,6 +89,12 @@ test(
       )
     })
     await connectionPopup.setViewportSize({ width: 390, height: 628 })
+    await connectionPopup
+      .getByLabel('Password', { exact: true })
+      .fill(WALLET_TEST_PASSWORD)
+    await connectionPopup
+      .getByRole('button', { name: 'Unlock', exact: true })
+      .click()
     await expect(
       connectionPopup.getByRole('heading', { name: 'Connect dApp' }),
     ).toBeVisible()

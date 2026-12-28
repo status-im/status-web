@@ -46,22 +46,16 @@ export class WalletSwapDrawerPage extends BasePage {
    * Open the drawer from the token detail page. The detail panel may render the
    * trigger more than once — the last is the drawer trigger — and its sticky
    * header intercepts pointer events, hence the force-click (same as the send
-   * modal). Opening prompts for the password when the session is locked (always
-   * the case right after onboarding); unlocking here also activates the session
-   * used later for signing.
+   * modal). The wallet starts locked, so opening prompts for the password;
+   * unlocking here also activates the session used later for signing.
    */
   async open(password: string): Promise<void> {
     await this.waitForReady()
     await this.exchangeButton.last().click({ force: true })
 
-    const prompted = await this.unlockButton
-      .waitFor({ state: 'visible', timeout: 5_000 })
-      .then(() => true)
-      .catch(() => false)
-    if (prompted) {
-      await this.page.getByLabel('Password', { exact: true }).fill(password)
-      await this.unlockButton.click()
-    }
+    await expect(this.unlockButton).toBeVisible()
+    await this.page.getByLabel('Password', { exact: true }).fill(password)
+    await this.unlockButton.click()
 
     // The widget is ready once its amount input renders.
     await expect(this.amountInput).toBeVisible({ timeout: 30_000 })
@@ -86,25 +80,10 @@ export class WalletSwapDrawerPage extends BasePage {
     await this.reviewButton.click()
   }
 
-  /** Kick off execution and clear the password prompt if signing asks for one. */
-  async start(password: string): Promise<void> {
+  /** Kick off execution. The drawer unlock already activated the session. */
+  async start(): Promise<void> {
     await expect(this.startButton).toBeEnabled({ timeout: 15_000 })
     await this.startButton.click()
-
-    // The drawer unlock normally activates the session, so signing proceeds
-    // silently — but handle a prompt in case the session lapsed.
-    const passwordField = this.page.getByLabel('Password', { exact: true })
-    const prompted = await passwordField
-      .waitFor({ state: 'visible', timeout: 3_000 })
-      .then(() => true)
-      .catch(() => false)
-    if (prompted) {
-      await passwordField.fill(password)
-      await this.page
-        .getByRole('button', { name: /Confirm|Unlock|Send Transaction/ })
-        .last()
-        .click()
-    }
   }
 
   /** The widget reports success once the tx mined and the status poll is DONE. */
@@ -122,7 +101,7 @@ export class WalletSwapDrawerPage extends BasePage {
     await this.selectToToken(toSymbol)
     await this.fillAmount(amount)
     await this.review()
-    await this.start(password)
+    await this.start()
     await this.waitForSuccess()
   }
 }
