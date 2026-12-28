@@ -59,29 +59,38 @@ export async function getConnectedAddress(page: Page): Promise<string> {
   return address
 }
 
+async function readWalletChain(page: Page): Promise<string | null> {
+  return page.evaluate(async () => {
+    const eth = (
+      window as {
+        ethereum?: { request: (a: unknown) => Promise<string> }
+      }
+    ).ethereum
+    if (!eth) return null
+    return eth.request({ method: 'eth_chainId' })
+  })
+}
+
 /**
- * Poll until the dApp provider reports the expected chain.
+ * Poll until the dApp provider reports the expected chain, approving the switch
+ * if MetaMask prompts for it.
  * Use after a network switch before submitting a chain-specific transaction.
  */
 export async function waitForWalletChain(
   page: Page,
+  metamask: MetaMaskPage,
   chainId: number,
   timeoutMs = 20_000,
 ): Promise<void> {
   const expected = chainIdHex(chainId)
   await expect
     .poll(
-      () =>
-        page.evaluate(async () => {
-          const eth = (
-            window as {
-              ethereum?: { request: (a: unknown) => Promise<string> }
-            }
-          ).ethereum
-          if (!eth) return null
-          return eth.request({ method: 'eth_chainId' })
-        }),
-      { timeout: timeoutMs },
+      async () => {
+        const chain = await readWalletChain(page)
+        if (chain !== expected) await metamask.approveNetworkSwitchIfPrompted()
+        return chain
+      },
+      { timeout: timeoutMs, intervals: [100] },
     )
     .toBe(expected)
 }

@@ -23,6 +23,7 @@ Rules for agents working in `e2e/`. The root [AGENTS.md](../AGENTS.md) applies t
 
 - The global setups abort the run when a deployed target sends no response. Do not turn that into a status check: tests report a 5xx themselves. Keep `src/helpers/target-check.ts` in step with the copy in logos-web.
 - The `@anvil` fixture redirects RPC by the `?chainId=` query parameter and skips `localhost` on purpose, so the Hub has to point `NEXT_PUBLIC_STATUS_API_URL` at a non-localhost host.
+- `evm_revert` drops what Anvil fetched since the snapshot, and MetaMask caches the block number at startup. Snapshot after shared reads; revert before MetaMask starts.
 - The default fork URLs are pruning nodes. SNT funding reads historical state, so point `MAINNET_FORK_URL` at an archive provider or those tests fail with historical-state errors.
 - Wallet extension tests drive the tab the extension opens on launch: a page behind it renders one frame per second. They start locked, so expect the password prompt.
 - Put local values in `.env` or `.env.local`, both gitignored. `.env.example` documents names only; never put a value in it.

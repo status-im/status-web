@@ -2,8 +2,6 @@
 export const EXTENSION_TIMEOUTS = {
   /** Time to wait for MetaMask service worker to register */
   SERVICE_WORKER: 30_000,
-  /** Time to wait for MetaMask extension page to appear */
-  EXTENSION_PAGE: 10_000,
 } as const
 
 /** Timeouts for MetaMask notification popup interactions */
@@ -31,12 +29,10 @@ export const NOTIFICATION_TIMEOUTS = {
   SHORT_SETTLE: 500,
   /** Medium wait for page reopen or port reconnection */
   PAGE_REOPEN: 1_000,
-  /** Settle time after clicking Confirm before checking next step */
-  POST_CLICK: 1_200,
   /** Wait for UI content to render or MetaMask queue to process */
   CONTENT_CHECK: 2_000,
   /** Polling interval in confirmation page scan loops */
-  POLL_INTERVAL: 250,
+  POLL_INTERVAL: 100,
 } as const
 
 /** Timeouts for MetaMask onboarding flow */

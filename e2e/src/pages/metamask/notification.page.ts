@@ -5,6 +5,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test'
 
 /** Interval for progress logging inside waitConfirmable (ms) */
 const WAIT_CONFIRMABLE_LOG_INTERVAL_MS = 5_000
+const OWN_POPUP_TIMEOUT_MS = 1_500
 /** Max iterations to walk past queued "Add network" popups in MetaMask */
 const MAX_ADD_NETWORK_CLEAR_ATTEMPTS = 10
 /** Default wall-clock budget for clearAddNetworkQueue (ms) */
@@ -52,6 +53,14 @@ export class NotificationPage {
       .or(page.getByTestId('confirmation-submit-button'))
       .or(page.getByTestId('confirm-footer-button'))
       .or(page.getByRole('button', { name: /^confirm$/i }))
+  }
+
+  private async isConfirmEnabled(page: Page): Promise<boolean> {
+    const confirm = this.confirmButton(page)
+    if (!(await confirm.isVisible().catch(() => false))) return false
+    return confirm
+      .isEnabled({ timeout: NOTIFICATION_TIMEOUTS.DOM_SETTLE })
+      .catch(() => false)
   }
 
   private cancelButton(page: Page): Locator {
@@ -264,15 +273,10 @@ export class NotificationPage {
 
     while (Date.now() < deadline) {
       iterCount++
-      const popups = this.context
-        .pages()
-        .filter(p => this.isMetaMaskPopup(p) && !p.isClosed())
+      const popups = this.openPopups()
 
       for (const p of popups) {
-        const hasConfirm = await this.confirmButton(p)
-          .isVisible({ timeout: NOTIFICATION_TIMEOUTS.DOM_SETTLE })
-          .catch(() => false)
-        if (hasConfirm) return p
+        if (await this.isConfirmEnabled(p)) return p
       }
 
       // Log every 5s with current state + per-popup fingerprints
@@ -286,7 +290,7 @@ export class NotificationPage {
         lastLog = Date.now()
       }
 
-      if (!openedFallbackPage) {
+      if (!openedFallbackPage && Date.now() - t0 > OWN_POPUP_TIMEOUT_MS) {
         // Open notification.html so MetaMask can push queued confirmations.
         const fallback = await this.context.newPage()
         await fallback
@@ -426,9 +430,7 @@ export class NotificationPage {
       }
 
       const confirm = this.confirmButton(page)
-      const hasConfirm = await confirm
-        .isVisible({ timeout: NOTIFICATION_TIMEOUTS.CONTENT_CHECK })
-        .catch(() => false)
+      const hasConfirm = await this.isConfirmEnabled(page)
 
       if (!hasConfirm) {
         await page.waitForTimeout(NOTIFICATION_TIMEOUTS.SHORT_SETTLE)
@@ -465,46 +467,12 @@ export class NotificationPage {
         }
         continue
       }
-      if (page.isClosed()) return
 
-      await page.waitForTimeout(NOTIFICATION_TIMEOUTS.POST_CLICK)
-
-      if (page.isClosed()) return
-
-      // MetaMask v13 two-step flow: Next → Confirm
-      const secondConfirm = this.confirmButton(page)
-      if (
-        await secondConfirm
-          .isVisible({ timeout: NOTIFICATION_TIMEOUTS.ELEMENT_VISIBLE })
-          .catch(() => false)
-      ) {
-        try {
-          await secondConfirm.click({
-            timeout: NOTIFICATION_TIMEOUTS.TRANSACTION_CONFIRM,
-            force: true,
-          })
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : ''
-          if (!msg.includes('Timeout') && !msg.includes('detach')) throw err
-        }
-        if (!page.isClosed())
-          await page.waitForTimeout(NOTIFICATION_TIMEOUTS.PAGE_REOPEN)
-      }
-
-      if (page.isClosed()) return
-
-      // Let service worker dispatch the tx before closing
-      await page.waitForTimeout(NOTIFICATION_TIMEOUTS.CONTENT_CHECK)
-      const stillUnapproved = await this.hasUnapprovedActivityEntry()
-      if (stillUnapproved) {
-        if (!page.isClosed()) await page.close()
-        await new Promise(resolve =>
-          setTimeout(resolve, NOTIFICATION_TIMEOUTS.SHORT_SETTLE),
-        )
+      if (!(await this.waitForConfirmationHandled(page))) {
+        log('confirmation still open, trying again')
         continue
       }
 
-      if (!page.isClosed()) await page.close()
       log('done')
       return
     }
@@ -512,6 +480,32 @@ export class NotificationPage {
     log('TIMEOUT — confirm button never appeared')
     if (page && !page.isClosed()) await page.close().catch(() => {})
     throw new Error('MetaMask transaction confirmation button did not appear')
+  }
+
+  private async waitForConfirmationHandled(page: Page): Promise<boolean> {
+    const deadline = Date.now() + NOTIFICATION_TIMEOUTS.ELEMENT_VISIBLE
+    let hiddenSince: number | null = null
+
+    while (Date.now() < deadline) {
+      if (page.isClosed()) return true
+      const visible = await this.confirmButton(page)
+        .isVisible()
+        .catch(() => false)
+      if (visible) hiddenSince = null
+      else hiddenSince ??= Date.now()
+
+      if (
+        hiddenSince !== null &&
+        Date.now() - hiddenSince >= NOTIFICATION_TIMEOUTS.PAGE_REOPEN
+      ) {
+        return true
+      }
+      await new Promise(resolve =>
+        setTimeout(resolve, NOTIFICATION_TIMEOUTS.POLL_INTERVAL),
+      )
+    }
+
+    return page.isClosed()
   }
 
   async rejectTransaction(): Promise<void> {
@@ -534,6 +528,25 @@ export class NotificationPage {
     })
   }
 
+  async approveNetworkSwitchIfPrompted(): Promise<void> {
+    for (const page of this.openPopups()) {
+      const approveButton = page.getByRole('button', {
+        name: /^(approve|confirm|switch network|switch to linea|add network)$/i,
+      })
+      if (await approveButton.isVisible().catch(() => false)) {
+        await approveButton
+          .click({ timeout: NOTIFICATION_TIMEOUTS.ELEMENT_VISIBLE })
+          .catch(() => {})
+      }
+    }
+  }
+
+  private openPopups(): Page[] {
+    return this.context
+      .pages()
+      .filter(p => this.isMetaMaskPopup(p) && !p.isClosed())
+  }
+
   /**
    * Dismiss pending "Add network" requests. Uses "Reject all" when multiple
    * are queued (only safe before any transaction is pending).
@@ -543,7 +556,11 @@ export class NotificationPage {
     const log = (msg: string) =>
       console.log(`[dismissAddNetwork +${Date.now() - t0}ms] ${msg}`)
 
-    log('start')
+    if (this.openPopups().length === 0) {
+      log('no popup open')
+      return
+    }
+
     const page = await this.waitForNotificationPage(
       NOTIFICATION_TIMEOUTS.ELEMENT_VISIBLE,
     )
