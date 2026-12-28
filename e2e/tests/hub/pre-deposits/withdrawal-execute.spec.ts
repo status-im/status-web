@@ -49,8 +49,6 @@ test.describe('Pre-Deposit withdrawal - on-chain execution', () => {
     'LINEA: same-chain claim burns shares and credits the receiver',
     { tag: '@anvil' },
     async ({ hubPage, metamask, anvilRpc }) => {
-      test.setTimeout(300_000)
-
       const preDeposits = new PreDepositsPage(hubPage)
       const unlockModal = new UnlockModalComponent(hubPage)
       const lineaRpc = anvilRpc.lineaRpc
@@ -87,9 +85,7 @@ test.describe('Pre-Deposit withdrawal - on-chain execution', () => {
         await unlockModal.waitForOpen()
         await expect(unlockModal.switchNetworkButton).toBeVisible()
         await unlockModal.switchNetworkButton.click()
-        // Linea may auto-switch (well-known) or prompt; approve if a popup shows.
-        await metamask.switchNetwork().catch(() => {})
-        await waitForWalletChain(hubPage, CHAIN_ID_LINEA)
+        await waitForWalletChain(hubPage, metamask, CHAIN_ID_LINEA)
         await expect(unlockModal.submitButton).toBeVisible({ timeout: 20_000 })
       })
 
@@ -99,13 +95,13 @@ test.describe('Pre-Deposit withdrawal - on-chain execution', () => {
         await expect(unlockModal.submitButton).toBeEnabled()
         await unlockModal.submitButton.click()
 
-        await metamask.approveTransaction(180_000)
+        await metamask.approveTransaction()
 
         await anvilRpc.waitForSharesBurned(
           CONTRACTS.LINEA_VAULT,
           account,
           lineaRpc,
-          180_000,
+          30_000,
         )
       })
 

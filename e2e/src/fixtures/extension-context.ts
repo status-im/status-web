@@ -15,6 +15,8 @@ export interface LaunchExtensionOptions {
   extraChromeArgs?: string[]
   /** Prefix for the temp profile dir (helps identify leaked profiles). */
   profilePrefix?: string
+  templateDir?: string
+  profileDir?: string
   /** Override the viewport (defaults to the shared VIEWPORT constant). */
   viewport?: { width: number; height: number }
 }
@@ -38,18 +40,25 @@ export async function launchExtensionContext(
 
   await options.beforeLaunch?.(extensionPath)
 
-  const profileDir = fs.mkdtempSync(
-    path.join(os.tmpdir(), options.profilePrefix ?? 'pw-extension-'),
-  )
+  const profileDir =
+    options.profileDir ??
+    fs.mkdtempSync(
+      path.join(os.tmpdir(), options.profilePrefix ?? 'pw-extension-'),
+    )
+  if (options.templateDir) {
+    fs.cpSync(options.templateDir, profileDir, { recursive: true })
+  }
 
   const launchStart = Date.now()
   const context = await chromium.launchPersistentContext(profileDir, {
-    headless: false,
+    channel: 'chromium',
+    headless: process.env.E2E_HEADLESS === '1',
     args: [
       `--disable-extensions-except=${extensionPath}`,
       `--load-extension=${extensionPath}`,
       '--no-first-run',
       '--disable-default-apps',
+      '--screen-info={1920x1080}',
       ...(options.extraChromeArgs ?? []),
     ],
     viewport: options.viewport ?? {
@@ -66,7 +75,9 @@ export async function launchExtensionContext(
   try {
     await context.close()
   } finally {
-    fs.rmSync(profileDir, { recursive: true, force: true })
+    if (!options.profileDir) {
+      fs.rmSync(profileDir, { recursive: true, force: true })
+    }
     await options.afterClose?.()
   }
 }

@@ -43,20 +43,25 @@ export async function launchMetaMaskContext(
   })
 }
 
+export async function resolveExtensionId(
+  context: BrowserContext,
+): Promise<string> {
+  const serviceWorker =
+    context.serviceWorkers()[0] ??
+    (await context.waitForEvent('serviceworker', {
+      timeout: EXTENSION_TIMEOUTS.SERVICE_WORKER,
+    }))
+
+  return new URL(serviceWorker.url()).host
+}
+
 export const test = base.extend<MetaMaskFixtures>({
   extensionContext: async ({}, use) => {
     await launchMetaMaskContext(use)
   },
 
   extensionId: async ({ extensionContext }, use) => {
-    const serviceWorker =
-      extensionContext.serviceWorkers()[0] ??
-      (await extensionContext.waitForEvent('serviceworker', {
-        timeout: EXTENSION_TIMEOUTS.SERVICE_WORKER,
-      }))
-
-    const extensionId = new URL(serviceWorker.url()).host
-    await use(extensionId)
+    await use(await resolveExtensionId(extensionContext))
   },
 
   metamask: async ({ extensionContext, extensionId }, use) => {
