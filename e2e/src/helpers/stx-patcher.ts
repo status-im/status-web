@@ -57,6 +57,35 @@ const STX_PATTERNS: StxPatchPattern[] = [
         'smartTransactionsOptInStatus)??!0',
       ),
   },
+  {
+    name: 'Basic functionality default',
+    detect: /useExternalServices:![01],isMultiAccountBalancesEnabled/,
+    transform: content =>
+      content.replace(
+        /useExternalServices:![01],isMultiAccountBalancesEnabled/g,
+        'useExternalServices:!1,isMultiAccountBalancesEnabled',
+      ),
+    reverseTransform: content =>
+      content.replace(
+        /useExternalServices:!1,isMultiAccountBalancesEnabled/g,
+        'useExternalServices:!0,isMultiAccountBalancesEnabled',
+      ),
+  },
+  {
+    name: 'Basic functionality onboarding toggle',
+    detect:
+      /externalServicesOnboardingToggleState:![01],keyringRemovalSnapModal/,
+    transform: content =>
+      content.replace(
+        /externalServicesOnboardingToggleState:![01],keyringRemovalSnapModal/g,
+        'externalServicesOnboardingToggleState:!1,keyringRemovalSnapModal',
+      ),
+    reverseTransform: content =>
+      content.replace(
+        /externalServicesOnboardingToggleState:!1,keyringRemovalSnapModal/g,
+        'externalServicesOnboardingToggleState:!0,keyringRemovalSnapModal',
+      ),
+  },
 
   // --- Category B: Publish hook patterns ---
   {
@@ -94,6 +123,8 @@ const STX_PATTERNS: StxPatchPattern[] = [
 /**
  * Disable Smart Transactions by patching extension JS files.
  * STX routes txs through MetaMask's relay → breaks Anvil (txs stay "Pending" forever).
+ * Also turns "Basic functionality" off, so MetaMask reads balances from the
+ * forks only and its token detection never blocks them.
  */
 export function disableSmartTransactionsInFiles(extensionPath: string): void {
   console.log('[anvil-fixture] Patching MetaMask extension for STX disable...')
