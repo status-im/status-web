@@ -34,7 +34,7 @@ test.describe('Wallet — swap ETH to WETH under network conditions', () => {
       await swapDrawer.selectToToken('WETH')
       await swapDrawer.fillAmount(SWAP_AMOUNT)
       await swapDrawer.review()
-      await swapDrawer.start(WALLET_TEST_PASSWORD)
+      await swapDrawer.start()
 
       // Broadcast accepted, but with auto-mine off the tx sits in the mempool:
       // the widget reports it pending and confirmed state is unchanged.

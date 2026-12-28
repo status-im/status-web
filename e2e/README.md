@@ -52,6 +52,8 @@ pnpm clean
 
 Tag every test with exactly one of them. `wallet-flows` greps `/@wallet(?![\w-])/`, so a `@wallet-send` or `@wallet-swap` test stays out of the MetaMask flows.
 
+The `wallet-send` and `wallet-swap` projects open a browser window. Set `E2E_HEADLESS=1` to run them without one.
+
 ## status.app
 
 The status.app suite has its own config, [`playwright.status-app.config.ts`](./playwright.status-app.config.ts), and starts no server. Start one yourself and point `STATUS_APP_URL` at it, or at a deployed site:
