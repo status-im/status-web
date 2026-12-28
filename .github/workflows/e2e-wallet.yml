@@ -21,6 +21,7 @@ on:
       - '!e2e/playwright.static-export.config.ts'
       - '!e2e/playwright.status-app.config.ts'
       - '!e2e/scripts/serve-static-exports.sh'
+      - '!e2e/src/constants/status-app.ts'
       - '!e2e/tests/get-status-app/**'
       - '!e2e/tests/status-app/**'
       - '!e2e/tests/status-network/**'
@@ -35,6 +36,7 @@ on:
       - patches/**
       - .github/workflows/e2e-wallet.yml
       - '!**.md'
+      - '!**/vercel.json'
   pull_request:
     types: [opened, synchronize]
     paths: *paths
