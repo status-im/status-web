@@ -9,7 +9,7 @@ import type { SiteOptions } from './src/fixtures/site.fixture.js'
  * status.app suite. It starts no server: point STATUS_APP_URL at a running
  * instance (default http://localhost:3001, the `dev:next` port), staging or
  * production. Settings come from the shell, e2e/.env.local or e2e/.env (loaded
- * in src/config/site.ts). The daily workflow runs it against https://dev.status.app and
+ * in src/config/site.ts). The daily workflow runs it against
  * https://status.app.
  */
 export default defineConfig<SiteOptions>({

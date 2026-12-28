@@ -1,6 +1,6 @@
 name: E2E daily
 
-# Runs the status.app suite against staging and production, in Chromium and
+# Runs the status.app suite against production, in Chromium and
 # Firefox, once a day. A failed scheduled run opens (or comments on) one issue
 # labelled `e2e-daily`; the next green run closes it.
 
@@ -30,11 +30,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        environment: [staging, production]
+        environment: [production]
         browser: [chromium, firefox]
         include:
-          - environment: staging
-            url: https://dev.status.app
           - environment: production
             url: https://status.app
 
