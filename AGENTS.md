@@ -35,8 +35,10 @@ Run everything from the repo root on Node 22 and pnpm 9.12.3. Use
 `pnpm dev` runs `pnpm install` first (the `predev` hook), then the `dev`, `dev:next` and
 `dev:content` tasks of every app and `@status-im/*` package. `pnpm build` and `pnpm test` skip
 `e2e`; `pnpm lint` includes it; `pnpm typecheck` runs every workspace's `typecheck` script. CI runs
-build, typecheck, lint and test. It does not check formatting, so run Prettier on any file you touch,
-Markdown included.
+build, typecheck, lint and test, and checks the formatting of every file a pull request changes,
+Markdown included. The pre-commit hook formats staged files, except in a partly staged commit. If it
+did not run, run `pnpm format:changed` before you push. Do not run `pnpm format`: it also rewrites
+old files you did not touch.
 
 Turbo caches build, lint, typecheck and test, in CI across runs. When a task starts reading a file or
 an env var from outside its package, declare it in `turbo.json`; see [docs/ci.md](docs/ci.md).

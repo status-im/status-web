@@ -65,6 +65,8 @@ jobs:
     steps:
       - name: Check out code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Check out submodules
         id: submodules
@@ -72,6 +74,7 @@ jobs:
         run: git submodule update --init --recursive --depth 1 --jobs 8
 
       - name: Setup
+        id: setup
         uses: ./.github/actions/setup
         with:
           turbo-cache: checks
@@ -80,6 +83,15 @@ jobs:
 
       - name: Lint, typecheck and test
         run: pnpm exec turbo run lint typecheck test e2e#lint e2e#typecheck --filter=@status-im/* --filter=./apps/*
+
+      - name: Check formatting
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && github.event_name == 'pull_request' }}
+        run: |
+          git diff --name-only --diff-filter=d --ignore-submodules -z HEAD^1 HEAD > "$RUNNER_TEMP/changed-files"
+          xargs -0 -r pnpm exec prettier --check --ignore-unknown --no-error-on-unmatched-pattern < "$RUNNER_TEMP/changed-files" || {
+            echo '::error::Prettier failed, see above. To fix unformatted files, run "pnpm format:changed" and commit the result.'
+            exit 1
+          }
 
       - name: Save Turbo cache
         if: ${{ !cancelled() }}

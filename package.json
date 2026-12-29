@@ -12,6 +12,7 @@
     "lint": "turbo run lint --filter=@status-im/* --filter=./apps/* --filter=./e2e",
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
+    "format:changed": "git rev-parse --verify origin/develop >/dev/null && { git diff --name-only --diff-filter=d --ignore-submodules -z --merge-base origin/develop; git ls-files -o --exclude-standard -z; } | xargs -0 -r prettier --write --ignore-unknown --no-error-on-unmatched-pattern",
     "clean": "turbo run clean && rimraf node_modules .turbo",
     "storybook": "pnpm --filter=@status-im/components storybook",
     "devtools": "react-devtools"

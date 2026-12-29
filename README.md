@@ -89,8 +89,9 @@ repo. [docs/deployment.md](docs/deployment.md) has the branches, jobs and creden
 
 Branch off `develop` and open the pull request against `develop` on `status-im/status-web`. CI runs
 the same tasks as `pnpm build`, `pnpm typecheck`, `pnpm lint` and `pnpm test`, so run those before
-you push. It does not check formatting; run `pnpm exec prettier --write <file>` on the files you
-touched. [AGENTS.md](AGENTS.md) holds the repo rules, including where docs go.
+you push. It also checks the formatting of the files you changed: the pre-commit hook formats them,
+and `pnpm format:changed` does it by hand. [AGENTS.md](AGENTS.md) holds the repo rules, including
+where docs go.
 
 This project is sponsored by Browserstack.
 

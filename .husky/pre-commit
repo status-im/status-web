@@ -2,3 +2,13 @@
 . "$(dirname "$0")/_/husky.sh"
 
 pnpm lint-staged
+
+if git status --porcelain --untracked-files=no | grep -qE '^([ACMRT][MDT]| A)'; then
+  echo 'Formatting skipped: some files are partly staged, or were added with "git add -N". Run "pnpm format:changed" before you push.'
+  exit 0
+fi
+
+pnpm lint-staged --no-stash --config .husky/format.json || {
+  git diff --cached --quiet && exit 1
+  echo 'Prettier failed on some staged files, which are committed as they are. Fix the error above (a missing module needs "pnpm build"), then run "pnpm format:changed".'
+}

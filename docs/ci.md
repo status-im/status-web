@@ -4,18 +4,28 @@ How the [`CI` workflow](../.github/workflows/ci.yml) checks a pull request, and 
 
 ## Jobs
 
-| Job                        | What it runs                                                        |
-| -------------------------- | ------------------------------------------------------------------- |
-| `Build status.app`         | `build` for status.app and the packages it uses                     |
-| `Build other-apps`         | `build` for every other app and package                             |
-| `Lint, typecheck and test` | `lint`, `typecheck` and `test` for all of them, `e2e` without tests |
-| `Build and Test`           | nothing, it fails unless the other jobs succeeded                   |
+| Job                        | What it runs                                                 |
+| -------------------------- | ------------------------------------------------------------ |
+| `Build status.app`         | `build` for status.app and the packages it uses              |
+| `Build other-apps`         | `build` for every other app and package                      |
+| `Lint, typecheck and test` | `lint`, `typecheck`, `test` (not for `e2e`), then formatting |
+| `Build and Test`           | nothing, it fails unless the other jobs succeeded            |
 
 `master` requires the check named `Build and Test`, so keep that name. status.app has its own job because its build takes about as long as all the others together.
 
 A new push to a pull request cancels the run in progress. Pushes to `develop` and `master` are never cancelled, and two pushes of the same commit run one after the other, so a release to `master` reuses what `develop` just built.
 
 The jobs share the [`setup`](../.github/actions/setup/action.yml) action. The pnpm store is not cached: restoring it takes as long as downloading the packages. Submodules are cloned in the background during the install, at depth 1, so `git log` in a build sees only the last commit.
+
+## Formatting
+
+On a pull request, the `Lint, typecheck and test` job runs `prettier --check` on the files that differ from the base branch. Files the pull request does not touch are not checked, so old unformatted files only fail once someone changes or renames them. The step also runs when lint or a test fails. It comes after them because the Tailwind plugin of Prettier loads the built `dist` of the packages.
+
+The [pre-commit hook](../.husky/pre-commit) first runs the `lint-staged` rules of each workspace, which can block the commit, then formats every staged file CI would check. If Prettier fails in that second pass, for example because the packages are not built, the hook prints the error and lets the commit through. It skips that pass when a file is partly staged, because `lint-staged` can put the unstaged lines back in the wrong place.
+
+To fix a failure, run `pnpm format:changed`. It formats new files and those that differ from your local `origin/develop`, so fetch first. If Prettier cannot find a module, run `pnpm build` once.
+
+The Markdown and MDX files in `apps/status.app/content` are ignored, because Prettier breaks lists inside MDX components. The `lint-staged` rules of status.app run remark on them instead.
 
 ## Turbo cache
 
