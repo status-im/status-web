@@ -33,3 +33,6 @@ guidelines_files:
 reviewers:
   - '@jinhojang6'
   - '@JulesFiliot'
+
+format_check: strict
+setup_command: corepack pnpm install --frozen-lockfile --ignore-scripts --dev --filter .
