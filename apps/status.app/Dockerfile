@@ -16,21 +16,21 @@
 # files actually needed at runtime — server.js, traced node_modules, .next/static.
 # see: https://nextjs.org/docs/app/api-reference/config/next-config-js/output
 
-ARG NODE_VERSION=22.13.1
+ARG NODE_VERSION=26.15.1
 ARG PNPM_VERSION=9.12.3
 
 # ────────────────────────────────────────────────────────────────────────────
-# Stage 1 — base: debian-slim + pnpm via corepack
+# Stage 1 — base: debian-slim + pnpm via npm
 # ────────────────────────────────────────────────────────────────────────────
 # why debian-slim over alpine: many native modules in this workspace (keccak,
 # unrs-resolver, etc.) ship glibc-only prebuilt binaries; alpine's musl forces
 # slow compile-from-source on every build.
-FROM node:${NODE_VERSION}-slim AS base
+FROM node:${NODE_VERSION}-bookworm-slim AS base
 ARG PNPM_VERSION
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates wget tini \
     && rm -rf /var/lib/apt/lists/*
-RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
+RUN npm install --global pnpm@${PNPM_VERSION}
 WORKDIR /workspace
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
@@ -95,7 +95,7 @@ RUN --mount=type=secret,id=infura_api_key \
 # ────────────────────────────────────────────────────────────────────────────
 # Stage 4 — runtime: minimal image with `next start` (standalone)
 # ────────────────────────────────────────────────────────────────────────────
-FROM node:${NODE_VERSION}-slim AS runtime
+FROM node:${NODE_VERSION}-bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates wget tini \
     && rm -rf /var/lib/apt/lists/* \

@@ -1,13 +1,13 @@
 # syntax=docker/dockerfile:1.7
 
 # The scanner runs from /src without network access after this build.
-FROM node:22.17.0-bookworm-slim
+FROM node:26.15.1-bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git python3 make g++ \
     && rm -rf /var/lib/apt/lists/*
 
-RUN corepack enable && corepack prepare pnpm@9.12.3 --activate
+RUN npm install --global pnpm@9.12.3
 
 WORKDIR /src
 COPY . /src
