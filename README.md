@@ -88,8 +88,9 @@ repo. [docs/deployment.md](docs/deployment.md) has the branches, jobs and creden
 ## Contributing
 
 Branch off `develop` and open the pull request against `develop` on `status-im/status-web`. CI runs
-`pnpm build`, `pnpm typecheck`, `pnpm lint`, `pnpm format --check` and `pnpm test`, so run those
-before you push. [AGENTS.md](AGENTS.md) holds the repo rules, including where docs go.
+the same tasks as `pnpm build`, `pnpm typecheck`, `pnpm lint` and `pnpm test`, so run those before
+you push. It does not check formatting; run `pnpm exec prettier --write <file>` on the files you
+touched. [AGENTS.md](AGENTS.md) holds the repo rules, including where docs go.
 
 This project is sponsored by Browserstack.
 
@@ -97,6 +98,7 @@ This project is sponsored by Browserstack.
 
 - [docs/README.md](docs/README.md): index of the docs that span several apps or packages.
 - [docs/architecture.md](docs/architecture.md): which app uses which package, and how content reaches each site.
+- [docs/ci.md](docs/ci.md): the CI workflow and its Turbo cache.
 - [docs/deployment.md](docs/deployment.md): Jenkins, Vercel, extension releases and npm.
 - [e2e/README.md](e2e/README.md): running the end-to-end tests.
 - Every app and package README: run and deploy steps for that workspace.
