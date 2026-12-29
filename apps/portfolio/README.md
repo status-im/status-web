@@ -32,10 +32,8 @@ imported by `next.config.mjs`, so a missing variable stops the build.
 
 ## Deploy
 
-Vercel builds it and previews pull requests from branches in this repo. Fork pull requests are
-previewed by
-[.github/workflows/preview-deploy.yml](../../.github/workflows/preview-deploy.yml), gated by the
-`preview-deploy-approval` environment.
+Vercel builds it and previews pull requests from branches in this repo. Fork pull requests need an
+authorization first; see [Vercel](../../docs/deployment.md#vercel).
 
 ## More
 

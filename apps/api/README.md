@@ -48,10 +48,10 @@ a JSON-RPC error with code `-32601` and never reaches the node.
 Each HTTP request has a cap on fan-out, and every call in it still counts against the per-IP rate
 limit:
 
-| Request                                      | Limit           |
-| -------------------------------------------- | --------------- |
-| JSON-RPC batch (array body) to `rpc.proxy`   | 20 calls        |
-| tRPC HTTP batch (`?batch=1`)                 | 10 procedures   |
+| Request                                    | Limit         |
+| ------------------------------------------ | ------------- |
+| JSON-RPC batch (array body) to `rpc.proxy` | 20 calls      |
+| tRPC HTTP batch (`?batch=1`)               | 10 procedures |
 
 An oversized batch gets a 400 with error code `-32600` and is not processed. A tRPC batch whose
 procedure path cannot be URL-decoded also gets a 400. Current clients stay well below these limits:
@@ -70,8 +70,8 @@ defaults to `http://localhost:3030` locally, for `market.tokenPrice` and the RPC
 
 ## Deploy
 
-Vercel, project `status-im-web/status-api`. Preview deployments for pull requests from forks come
-from `.github/workflows/preview-deploy.yml`.
+Vercel, project `status-im-web/status-api`. Preview deployments for pull requests from forks need
+an authorization first; see [Vercel](../../docs/deployment.md#vercel).
 
 ## More
 

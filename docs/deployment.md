@@ -52,7 +52,7 @@ The root package's devDependencies (`turbo`, `husky`) are still installed, so th
 
 [`apps/status.app/vercel.ts`](../apps/status.app/vercel.ts) also enables Fluid Compute (`"fluid": true`) and sets `maxDuration` to 15 seconds for every function under `src/app/**/*`. Together with the 3-second timeout on regular Ghost requests, this limits how long status.app functions run while Ghost is down.
 
-[`.github/workflows/preview-deploy.yml`](../.github/workflows/preview-deploy.yml) deploys previews only for pull requests opened from forks, and the job runs in the `preview-deploy-approval` environment. Turbo decides which of `status.app`, `hub`, `portfolio`, `api`, `status.network` and the components Storybook are affected, and the workflow posts the preview URLs as a PR comment.
+Pull requests from forks go through Vercel's [Git Fork Protection](https://vercel.com/docs/git/vercel-for-github#deployment-authorizations-for-forks), which is on for every project. Vercel holds the deployments and comments an authorization link on the pull request. A member of the Vercel team opens that link to build the previews. Read the pull request's code before you authorize it, because the build can read the project's preview environment variables. `hub` gets no preview, since its Git deploys are off.
 
 ## Playwright upgrade reviewers
 
