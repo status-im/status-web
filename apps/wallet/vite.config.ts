@@ -6,6 +6,9 @@ export default defineConfig(() => {
     plugins: [WxtVitest()],
     test: {
       setupFiles: ['./test/setup.ts'],
+      poolOptions: {
+        forks: { execArgv: ['--no-experimental-webstorage'] },
+      },
     },
   }
 })
