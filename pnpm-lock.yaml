@@ -1926,6 +1926,9 @@ importers:
       remark-mdx:
         specifier: ^3.1.1
         version: 3.1.1
+      remark-message-control:
+        specifier: ^8.0.0
+        version: 8.0.0
       remark-parse:
         specifier: ^11.0.0
         version: 11.0.0

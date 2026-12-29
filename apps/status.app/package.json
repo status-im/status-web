@@ -206,6 +206,7 @@
     "remark-lint-no-undefined-references": "^5.0.0",
     "remark-lint-ordered-list-marker-value": "^3.1.2",
     "remark-mdx": "^3.1.1",
+    "remark-message-control": "^8.0.0",
     "remark-parse": "^11.0.0",
     "remark-preset-lint-consistent": "^6.0.0",
     "remark-preset-lint-markdown-style-guide": "^6.0.0",
