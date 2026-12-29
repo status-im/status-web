@@ -30,6 +30,7 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - package.json
+      - .node-version
       - .npmrc
       - tsconfig.base.json
       - turbo.json
@@ -84,7 +85,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.x
+          node-version-file: .node-version
 
       # Local mainnet + Linea Anvil forks. To reduce archive-related flakiness,
       # set MAINNET_FORK_URL to an archive RPC via the E2E_MAINNET_FORK_URL secret.

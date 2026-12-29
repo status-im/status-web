@@ -28,6 +28,7 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - package.json
+      - .node-version
       - .npmrc
       - tsconfig.base.json
       - turbo.json
@@ -69,7 +70,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.x
+          node-version-file: .node-version
 
       # Local Anvil forks for the @anvil on-chain tests.
       - name: Start Anvil forks
