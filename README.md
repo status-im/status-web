@@ -53,9 +53,9 @@ Drizzle. The packages build with Vite and the components have a Storybook.
 
 ## Getting started
 
-You need Node.js 22 (`.node-version` pins 22.17.0) and pnpm 9.12.3 (`packageManager` in
+You need Node.js 26 (`.node-version` pins the exact version) and pnpm 9.12.3 (`packageManager` in
 `package.json`). [Nix](https://nixos.org/download.html) is optional: `nix develop` gives you the
-dev shell with Node 22, pnpm, Foundry and ghp-import.
+dev shell with Node 26, pnpm, Foundry and ghp-import.
 
 ```bash
 git clone https://github.com/status-im/status-web.git

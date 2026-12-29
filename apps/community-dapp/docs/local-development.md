@@ -4,7 +4,7 @@ How to run [@status-im/community-dapp](../README.md) against a local Anvil chain
 
 ## Before you start
 
-You need Node.js 22.17.0 or newer, pnpm 9, and Foundry (`forge` and `anvil`). If Foundry is missing:
+You need Node.js 26, pnpm 9, and Foundry (`forge` and `anvil`). If Foundry is missing:
 
     curl -L https://foundry.paradigm.xyz | bash && foundryup
 

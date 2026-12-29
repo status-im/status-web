@@ -29,7 +29,7 @@ Playwright workspace.
 
 ## Commands
 
-Run everything from the repo root on Node 22 and pnpm 9.12.3. Use
+Run everything from the repo root on Node 26 and pnpm 9.12.3. Use
 `pnpm --filter <name> <script>` for a single workspace, for example `pnpm --filter hub dev`.
 
 `pnpm dev` runs `pnpm install` first (the `predev` hook), then the `dev`, `dev:next` and
