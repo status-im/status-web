@@ -1,5 +1,7 @@
 import { ONBOARDING_TIMEOUTS } from '@constants/timeouts.js'
 
+import { getExtensionPage } from './extension-page.js'
+
 import type { BrowserContext, Page } from '@playwright/test'
 
 export class OnboardingPage {
@@ -53,14 +55,7 @@ export class OnboardingPage {
   private async navigateToOnboarding(): Promise<Page> {
     const onboardingUrl = `${this.baseUrl}/home.html#onboarding/welcome`
 
-    let mmPage = this.context
-      .pages()
-      .find(p => p.url().startsWith(`chrome-extension://${this.extensionId}`))
-
-    if (!mmPage) {
-      mmPage = await this.context.newPage()
-    }
-
+    const mmPage = await getExtensionPage(this.context, this.extensionId)
     await mmPage.goto(onboardingUrl)
     await mmPage.waitForLoadState('domcontentloaded')
     return mmPage

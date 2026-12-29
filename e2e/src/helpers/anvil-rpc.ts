@@ -32,6 +32,10 @@ export const CONTRACTS = {
 const OZ_V5_ERC20_BALANCE_SLOT =
   0x52c63247e1f47db19d5ce0460030c497f067ca4cebf71ba98eeadabe20bace00n
 
+const VAULT_TOTAL_SUPPLY_SLOT = 2n
+const VAULT_TOTAL_ASSETS_SLOT = 9n
+const POLL_INTERVAL_MS = 100
+
 // SNT (MiniMeToken) controller — can mint via generateTokens()
 const SNT_CONTROLLER = '0x52aE2B53C847327f95A5084a7C38c0adb12fD302'
 
@@ -262,6 +266,17 @@ export class AnvilRpcHelper {
     ])
   }
 
+  async cacheTotalAssets(vaults: readonly string[]): Promise<void> {
+    await Promise.allSettled(
+      vaults.map(vault =>
+        this.call(this.mainnetRpc, 'eth_call', [
+          { to: vault, data: SELECTORS.TOTAL_ASSETS },
+          'latest',
+        ]),
+      ),
+    )
+  }
+
   /** Enable all test vaults on their respective forks */
   async enableAllVaults(): Promise<void> {
     await Promise.all([
@@ -409,7 +424,7 @@ export class AnvilRpcHelper {
         return
       }
 
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS))
     }
 
     throw new Error(`Timed out waiting for transaction receipt: ${hash}`)
@@ -456,7 +471,7 @@ export class AnvilRpcHelper {
         }
       }
 
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS))
     }
 
     throw new Error(
@@ -484,7 +499,7 @@ export class AnvilRpcHelper {
       if (balance === 0n) {
         return
       }
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS))
     }
 
     throw new Error(
@@ -718,10 +733,16 @@ export class AnvilRpcHelper {
     rpc: string,
   ): Promise<void> {
     const getters = [
-      { name: 'totalSupply', selector: SELECTORS.TOTAL_SUPPLY, required: true },
+      {
+        name: 'totalSupply',
+        selector: SELECTORS.TOTAL_SUPPLY,
+        knownSlot: VAULT_TOTAL_SUPPLY_SLOT,
+        required: true,
+      },
       {
         name: 'totalAssets',
         selector: SELECTORS.TOTAL_ASSETS,
+        knownSlot: VAULT_TOTAL_ASSETS_SLOT,
         required: false,
       },
     ] as const
@@ -731,7 +752,12 @@ export class AnvilRpcHelper {
       if (!globalVaultAccountingSlotCache.has(cacheKey)) {
         globalVaultAccountingSlotCache.set(
           cacheKey,
-          await this.findUintGetterSlot(vaultAddress, getter.selector, rpc),
+          await this.findUintGetterSlot(
+            vaultAddress,
+            getter.selector,
+            getter.knownSlot,
+            rpc,
+          ),
         )
       }
 
@@ -761,7 +787,8 @@ export class AnvilRpcHelper {
 
   /**
    * Find the storage slot backing a parameterless uint256 getter (totalSupply /
-   * totalAssets) by value-matching raw slots 0..12 and confirming each match
+   * totalAssets) by value-matching the slot the current vaults use, then raw
+   * slots 0..12, and confirming each match
    * with a write probe. The probe matters: the pre-deposit vaults keep
    * totalSupply and stored totalAssets equal, so a value match alone is
    * ambiguous. Returns null when no slot backs the getter (derived value).
@@ -770,6 +797,7 @@ export class AnvilRpcHelper {
   private async findUintGetterSlot(
     token: string,
     getterSelector: string,
+    knownSlot: bigint,
     rpc: string,
   ): Promise<bigint | null> {
     const readGetter = async (): Promise<bigint> => {
@@ -785,7 +813,8 @@ export class AnvilRpcHelper {
     const snapshotId = await this.snapshot(rpc)
 
     try {
-      for (let slot = 0n; slot <= 12n; slot++) {
+      const allSlots = Array.from({ length: 13 }, (_, i) => BigInt(i))
+      for (const slot of new Set([knownSlot, ...allSlots])) {
         const slotHex = '0x' + encodeUint256(slot)
         const raw = await this.call<string>(rpc, 'eth_getStorageAt', [
           token,

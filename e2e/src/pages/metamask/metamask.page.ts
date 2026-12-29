@@ -1,39 +1,59 @@
-import { EXTENSION_TIMEOUTS } from '@constants/timeouts.js'
+import { expect } from '@playwright/test'
 
+import { getExtensionPage } from './extension-page.js'
 import { NotificationPage } from './notification.page.js'
 import { OnboardingPage } from './onboarding.page.js'
 
 import type { BrowserContext, Page } from '@playwright/test'
 
+const SAVED_STATE_TIMEOUT_MS = 60_000
+
 export class MetaMaskPage {
   readonly onboarding: OnboardingPage
   readonly notification: NotificationPage
 
-  private readonly extensionPrefix: string
-
   constructor(
     private readonly context: BrowserContext,
-    extensionId: string,
+    private readonly extensionId: string,
   ) {
-    this.extensionPrefix = `chrome-extension://${extensionId}`
     this.onboarding = new OnboardingPage(context, extensionId)
     this.notification = new NotificationPage(context, extensionId)
   }
 
   /** Find the MetaMask extension page in the current context */
   async getExtensionPage(): Promise<Page> {
-    let mmPage = this.context
-      .pages()
-      .find(p => p.url().startsWith(this.extensionPrefix))
+    return getExtensionPage(this.context, this.extensionId)
+  }
 
-    if (!mmPage) {
-      mmPage = await this.context.waitForEvent('page', {
-        timeout: EXTENSION_TIMEOUTS.EXTENSION_PAGE,
-        predicate: p => p.url().startsWith(this.extensionPrefix),
-      })
-    }
+  async unlock(password: string): Promise<void> {
+    const page = await this.getExtensionPage()
+    await page.getByTestId('unlock-password').fill(password)
+    await page.getByTestId('unlock-submit').click()
+    await page.getByTestId('account-menu-icon').waitFor()
+  }
 
-    return mmPage
+  async waitForSavedConnection(dAppOrigin: string): Promise<void> {
+    const page = await this.context.newPage()
+    await page.goto(`chrome-extension://${this.extensionId}/manifest.json`)
+
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async origin => {
+            const { chrome } = globalThis as any
+            const saved = await chrome.storage.local.get([
+              'OnboardingController',
+              'PermissionController',
+            ])
+            return {
+              onboarded: saved.OnboardingController?.completedOnboarding,
+              connected: !!saved.PermissionController?.subjects?.[origin],
+            }
+          }, dAppOrigin),
+        { timeout: SAVED_STATE_TIMEOUT_MS },
+      )
+      .toEqual({ onboarded: true, connected: true })
+    await page.close()
   }
 
   /**
@@ -66,6 +86,10 @@ export class MetaMaskPage {
   /** Approve adding/switching to a new network */
   async switchNetwork(): Promise<void> {
     await this.notification.approveNetworkSwitch()
+  }
+
+  async approveNetworkSwitchIfPrompted(): Promise<void> {
+    await this.notification.approveNetworkSwitchIfPrompted()
   }
 
   /** Dismiss pending "Add network" requests from the hub */

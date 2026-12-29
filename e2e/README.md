@@ -86,4 +86,12 @@ Before the first test, [`global-setup.sites.ts`](./global-setup.sites.ts) reques
 
 ## Anvil forks
 
-The `@anvil` fixture redirects the Hub's JSON-RPC to the forks. The Hub sends wallet RPC to `${NEXT_PUBLIC_STATUS_API_URL}/api/trpc/rpc.proxy?chainId=N`, so the `webServer` points that variable at a non-localhost host (the fixture skips `localhost` on purpose) and redirects by `chainId`. `HUB_STATUS_API_URL` overrides the host. The wallet extension projects start `apps/api` on 3030 plus a path-forwarding `rpc-router` on 8548 instead.
+The `@anvil` fixture redirects the Hub's JSON-RPC to the forks. The Hub sends wallet RPC to `${NEXT_PUBLIC_STATUS_API_URL}/api/trpc/rpc.proxy?chainId=N`, so the `webServer` points that variable at a non-localhost host (the fixture skips `localhost` on purpose) and redirects by `chainId`. `HUB_STATUS_API_URL` overrides the host.
+
+Before its first test, the fixture funds the wallet and runs [`build-connected-profile.ts`](./src/fixtures/hub/build-connected-profile.ts), which imports the seed into MetaMask and connects it to the Hub through the real UI. It runs in its own process, so the seed phrase stays out of the report and the traces. The fixture then snapshots both forks, with the Hub's reads already cached in them. Each test reverts the forks to that snapshot, starts Chromium on a fresh copy of the profile and unlocks MetaMask with `WALLET_PASSWORD`.
+
+The fixture also patches the unpacked extension: [`stx-patcher.ts`](./src/helpers/stx-patcher.ts) turns off Smart Transactions and MetaMask's "Basic functionality". The wallet then reads its balances from the forks only and has one account, whatever the seed. Token detection has to stay off: it reads every known token in one call, and Anvil accepts no write until it has fetched them all from the public RPC.
+
+MetaMask tests run headed. Set `E2E_HEADLESS=1` to run them without a window.
+
+The wallet extension projects start `apps/api` on 3030 plus a path-forwarding `rpc-router` on 8548 instead.

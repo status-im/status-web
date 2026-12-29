@@ -1,5 +1,6 @@
 import { TEST_TIMEOUTS } from '@constants/timeouts.js'
 import { expect, test } from '@fixtures/metamask.fixture.js'
+import { getExtensionPage } from '@pages/metamask/extension-page.js'
 
 test.describe('MetaMask extension', () => {
   test(
@@ -11,7 +12,7 @@ test.describe('MetaMask extension', () => {
       })
 
       await test.step('Open onboarding page and verify UI', async () => {
-        const page = await extensionContext.newPage()
+        const page = await getExtensionPage(extensionContext, extensionId)
         await page.goto(
           `chrome-extension://${extensionId}/home.html#onboarding/welcome`,
         )

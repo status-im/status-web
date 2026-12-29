@@ -4,13 +4,7 @@ import {
   requireWalletPassword,
   requireWalletSeedPhrase,
 } from '@config/env.js'
-import { CHAIN_ID_LINEA, CHAIN_ID_MAINNET } from '@constants/chain-ids.js'
-import {
-  KNOWN_LINEA_HOSTS,
-  KNOWN_LINEA_PATHS,
-  KNOWN_MAINNET_HOSTS,
-  KNOWN_MAINNET_PATHS,
-} from '@constants/rpc-hosts.js'
+import { GUSD_STABLECOIN_VAULTS } from '@constants/hub/vaults.js'
 import { AnvilRpcHelper } from '@helpers/anvil-rpc.js'
 import {
   buildServiceWorkerPatch,
@@ -21,13 +15,15 @@ import {
   restoreSmartTransactionsFiles,
 } from '@helpers/stx-patcher.js'
 import { MetaMaskPage } from '@pages/metamask/metamask.page.js'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 
+import { openHubPage, routeHubRpcToAnvil } from './hub/anvil-hub.js'
 import { test as walletTest } from './hub/wallet-connected.fixture.js'
 import { launchMetaMaskContext } from './metamask.fixture.js'
-
-import type { Page } from '@playwright/test'
 
 /**
  * Anvil fixture — wallet/on-chain tests against local Anvil forks.
@@ -37,8 +33,16 @@ import type { Page } from '@playwright/test'
  * an AnvilRpcHelper for funding and snapshot/revert isolation. Feature-specific
  * setup (e.g. funding vault tokens) belongs in the consuming test, not here.
  *
- * Lifecycle: first test snapshots base state → each test reverts → re-snapshots
- * → funds ETH → runs.
+ * Lifecycle, per worker: fund ETH on both forks → onboard MetaMask and connect
+ * it to the Hub once, in a separate process that writes a browser profile →
+ * snapshot. Per test: revert → re-snapshot → launch on a copy of that profile,
+ * in that order: MetaMask caches the block number it sees at startup, and its
+ * calls fail if the fork then goes back to an earlier block.
+ *
+ * The snapshot comes after the connect flow on purpose: evm_revert drops the
+ * fork state fetched since the snapshot, so a snapshot of a cold fork makes
+ * every test fetch the Hub's reads again. The separate process keeps the seed
+ * phrase out of the report steps and traces.
  *
  * RPC interception (two layers):
  *   Layer 1: SW fetch patch (file-level, before LavaMoat) — MetaMask internal RPC
@@ -48,72 +52,124 @@ import type { Page } from '@playwright/test'
  * Worker.evaluate() is blocked by LavaMoat. Hence the file-level patch.
  */
 
-// --- Retry / timing knobs ---
-/** How many times to retry MetaMask onboarding before giving up */
-const MAX_ONBOARDING_ATTEMPTS = 2
-/** How many times to retry connecting the Hub page + MetaMask before giving up */
-const MAX_CONNECT_ATTEMPTS = 2
-/** How many times to probe an unknown RPC with eth_chainId before caching null */
-const MAX_CHAIN_ID_PROBE_ATTEMPTS = 2
-/** Delay between onboarding / connect retry attempts (ms) */
-const RETRY_DELAY_MS = 2_000
-/** Time to wait for Hub page to reach DOMContentLoaded (ms) */
-const HUB_PAGE_LOAD_TIMEOUT_MS = 60_000
-
-// --- Anvil funding / RPC constants ---
 /** ETH balance funded to the wallet on each Anvil fork before tests (10 ETH) */
 const ANVIL_FUND_ETH_WEI = 10n * 10n ** 18n
-/** Mocked eth_estimateGas response for gas-sensitive flows (10M gas) */
-const MOCK_GAS_ESTIMATE_HEX = '0x989680'
-
-// Module-level state — safe with workers: 1
-let baseSnapshots: { mainnet: string; linea: string } | null = null
-let originalSwContent: string | null = null
-let swFilePath: string | null = null
+const PROFILE_TIMEOUT_MS = 150_000
+const WORKER_SETUP_TIMEOUT_MS = 180_000
 
 interface AnvilFixtures {
   anvilRpc: AnvilRpcHelper
 }
 
-export const test = walletTest.extend<AnvilFixtures>({
-  extensionContext: async ({}, use) => {
-    const env = loadEnvConfig()
+interface AnvilWorkerFixtures {
+  connectedWallet: {
+    helper: AnvilRpcHelper
+    profileDir: string
+    snapshots: { mainnet: string; linea: string }
+  }
+}
 
+function patchExtension(
+  extensionPath: string,
+  mainnetRpc: string,
+  lineaRpc: string,
+): () => void {
+  const swFilePath = path.join(extensionPath, 'scripts', 'app-init.js')
+  const currentContent = fs.readFileSync(swFilePath, 'utf-8')
+  const patchEnd = currentContent.includes(PATCH_MARKER)
+    ? currentContent.indexOf('})();\n')
+    : -1
+  const originalContent =
+    patchEnd === -1
+      ? currentContent
+      : currentContent.slice(patchEnd + '})();\n'.length)
+
+  fs.writeFileSync(
+    swFilePath,
+    buildServiceWorkerPatch(mainnetRpc, lineaRpc) + originalContent,
+  )
+  disableSmartTransactionsInFiles(extensionPath)
+
+  return () => {
+    fs.writeFileSync(swFilePath, originalContent)
+    restoreSmartTransactionsFiles()
+  }
+}
+
+async function buildConnectedProfile(profileDir: string): Promise<void> {
+  const script = path.join(
+    import.meta.dirname,
+    'hub',
+    'build-connected-profile.ts',
+  )
+  const child = spawn(
+    process.execPath,
+    ['--import', 'tsx', script, profileDir],
+    {
+      cwd: path.resolve(import.meta.dirname, '../..'),
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: PROFILE_TIMEOUT_MS,
+    },
+  )
+  let errors = ''
+  child.stdout.on('data', chunk => process.stdout.write(chunk))
+  child.stderr.on('data', chunk => {
+    errors += chunk
+    process.stderr.write(chunk)
+  })
+
+  const [code] = await once(child, 'close')
+  if (code !== 0) {
+    throw new Error(`Could not connect MetaMask to the Hub:\n${errors}`)
+  }
+}
+
+export const test = walletTest.extend<AnvilFixtures, AnvilWorkerFixtures>({
+  connectedWallet: [
+    async ({}, use, workerInfo) => {
+      if (workerInfo.config.workers > 1) {
+        throw new Error(
+          'anvil.fixture requires workers: 1 (every worker would revert the same forks)',
+        )
+      }
+
+      const env = loadEnvConfig()
+      const helper = new AnvilRpcHelper(
+        env.ANVIL_MAINNET_RPC,
+        env.ANVIL_LINEA_RPC,
+        deriveWalletAddress(requireWalletSeedPhrase()),
+      )
+      await helper.requireHealthy()
+      await fundEth(helper)
+
+      const restoreExtension = patchExtension(
+        env.METAMASK_EXTENSION_PATH,
+        env.ANVIL_MAINNET_RPC,
+        env.ANVIL_LINEA_RPC,
+      )
+      const profileDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'pw-metamask-connected-'),
+      )
+
+      try {
+        await Promise.all([
+          helper.cacheTotalAssets(GUSD_STABLECOIN_VAULTS),
+          buildConnectedProfile(profileDir),
+        ])
+        const snapshots = await helper.snapshotBoth()
+        await use({ helper, profileDir, snapshots })
+      } finally {
+        fs.rmSync(profileDir, { recursive: true, force: true })
+        restoreExtension()
+      }
+    },
+    { scope: 'worker', timeout: WORKER_SETUP_TIMEOUT_MS },
+  ],
+
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  extensionContext: async ({ connectedWallet, anvilRpc: _anvilRpc }, use) => {
     await launchMetaMaskContext(use, {
-      beforeLaunch: extensionPath => {
-        swFilePath = path.join(extensionPath, 'scripts', 'app-init.js')
-        const currentContent = fs.readFileSync(swFilePath, 'utf-8')
-
-        if (currentContent.includes(PATCH_MARKER)) {
-          // Previous run didn't clean up — strip old patch
-          const patchEnd = currentContent.indexOf('})();\n')
-          if (patchEnd !== -1) {
-            originalSwContent = currentContent.slice(
-              patchEnd + '})();\n'.length,
-            )
-          } else {
-            originalSwContent = currentContent
-          }
-        } else {
-          originalSwContent = currentContent
-        }
-
-        if (env.ANVIL_MAINNET_RPC && env.ANVIL_LINEA_RPC) {
-          const patch = buildServiceWorkerPatch(
-            env.ANVIL_MAINNET_RPC,
-            env.ANVIL_LINEA_RPC,
-          )
-          fs.writeFileSync(swFilePath, patch + originalSwContent)
-        }
-
-        disableSmartTransactionsInFiles(extensionPath)
-      },
-      afterClose: () => {
-        if (originalSwContent !== null && swFilePath) {
-          fs.writeFileSync(swFilePath, originalSwContent)
-        }
-        restoreSmartTransactionsFiles()
-      },
+      templateDir: connectedWallet.profileDir,
       extraChromeArgs: [
         '--disable-gpu',
         '--disable-software-rasterizer',
@@ -124,114 +180,25 @@ export const test = walletTest.extend<AnvilFixtures>({
 
   metamask: async ({ extensionContext, extensionId }, use) => {
     const metamask = new MetaMaskPage(extensionContext, extensionId)
-    const seedPhrase = requireWalletSeedPhrase()
-    const password = requireWalletPassword()
-
-    const onboardStart = Date.now()
-
-    for (let attempt = 1; attempt <= MAX_ONBOARDING_ATTEMPTS; attempt++) {
-      try {
-        await metamask.onboarding.importWallet(seedPhrase, password)
-        console.log(
-          `[anvil-fixture] Onboarding done in ${Date.now() - onboardStart}ms`,
-        )
-        break
-      } catch (err) {
-        console.warn(
-          `[anvil-fixture] Onboarding attempt ${attempt}/${MAX_ONBOARDING_ATTEMPTS} failed: ${err}`,
-        )
-        if (attempt === MAX_ONBOARDING_ATTEMPTS) throw err
-        for (const page of extensionContext.pages()) {
-          if (page.url().includes('chrome-extension:'))
-            await page.close().catch(() => {})
-        }
-        await new Promise(r => setTimeout(r, RETRY_DELAY_MS))
-      }
-    }
-
-    const homePage = await metamask.getExtensionPage()
-    await homePage.waitForLoadState('load')
-    console.log('[anvil-fixture] MetaMask home loaded (SW warm-up)')
-
+    await metamask.unlock(requireWalletPassword())
     await use(metamask)
   },
 
-  anvilRpc: async ({}, use, testInfo) => {
-    // Hard limit: module-level snapshot state races across workers.
-    if (testInfo.config.workers > 1) {
-      throw new Error(
-        'anvil.fixture requires workers: 1 (module-level snapshot state is not worker-safe)',
-      )
-    }
+  anvilRpc: async ({ connectedWallet }, use) => {
+    const { helper, snapshots } = connectedWallet
 
-    const env = loadEnvConfig()
-
-    if (!env.ANVIL_MAINNET_RPC || !env.ANVIL_LINEA_RPC) {
-      throw new Error(
-        'ANVIL_MAINNET_RPC and ANVIL_LINEA_RPC must be set for Anvil-based tests. ' +
-          'Run: cd e2e && pnpm anvil:up',
-      )
-    }
-
-    // The connected MetaMask account is the seed's account 0; derive it so
-    // on-chain funding targets exactly the address the dApp reads.
-    const walletAddress = deriveWalletAddress(requireWalletSeedPhrase())
-
-    const helper = new AnvilRpcHelper(
-      env.ANVIL_MAINNET_RPC,
-      env.ANVIL_LINEA_RPC,
-      walletAddress,
-    )
-
-    const anvilStart = Date.now()
-
-    if (!baseSnapshots) {
-      await helper.requireHealthy()
-
-      await Promise.all([
-        helper.setEthBalance(ANVIL_FUND_ETH_WEI),
-        helper.setEthBalance(ANVIL_FUND_ETH_WEI, helper.lineaRpc),
-      ])
-
-      baseSnapshots = await helper.snapshotBoth()
+    try {
+      await helper.revertBoth(snapshots)
+    } catch (err) {
       console.log(
-        `[anvil-fixture] Initial setup done in ${Date.now() - anvilStart}ms`,
+        `[anvil-fixture] revertBoth failed: ${err instanceof Error ? err.message : err}. ` +
+          `Re-establishing base state from current Anvil state.`,
       )
-    } else {
-      try {
-        const rt0 = Date.now()
-        await helper.revert(baseSnapshots.mainnet, helper.mainnetRpc)
-        const rt1 = Date.now()
-        await helper.revert(baseSnapshots.linea, helper.lineaRpc)
-        const rt2 = Date.now()
-        console.log(
-          `[anvil-fixture] revert mainnet: ${rt1 - rt0}ms, linea: ${rt2 - rt1}ms`,
-        )
-      } catch (err) {
-        console.log(
-          `[anvil-fixture] revertBoth failed: ${err instanceof Error ? err.message : err}. ` +
-            `Re-establishing base state from current Anvil state.`,
-        )
-        // Re-fund ETH on both forks. Feature-specific token balances are the
-        // consuming test's responsibility, so nothing to reset here.
-        await Promise.all([
-          helper.setEthBalance(ANVIL_FUND_ETH_WEI),
-          helper.setEthBalance(ANVIL_FUND_ETH_WEI, helper.lineaRpc),
-        ])
-      }
-      const st0 = Date.now()
-      const mainnetSnap = await helper.snapshot(helper.mainnetRpc)
-      const st1 = Date.now()
-      const lineaSnap = await helper.snapshot(helper.lineaRpc)
-      const st2 = Date.now()
-      baseSnapshots = { mainnet: mainnetSnap, linea: lineaSnap }
-      console.log(
-        `[anvil-fixture] snapshot mainnet: ${st1 - st0}ms, linea: ${st2 - st1}ms`,
-      )
-      console.log(
-        `[anvil-fixture] Revert/snapshot done in ${Date.now() - anvilStart}ms`,
-      )
+      // Re-fund ETH on both forks. Feature-specific token balances are the
+      // consuming test's responsibility, so nothing to reset here.
+      await fundEth(helper)
     }
+    connectedWallet.snapshots = await helper.snapshotBoth()
 
     // Force auto-mining — interval mining can leave the second tx in
     // multi-step flows (e.g. approve → action) pending with null receipt
@@ -242,275 +209,23 @@ export const test = walletTest.extend<AnvilFixtures>({
   },
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  hubPage: async ({ extensionContext, metamask, anvilRpc: _anvilRpc }, use) => {
+  hubPage: async ({ extensionContext, metamask: _metamask }, use) => {
     const env = loadEnvConfig()
+    await routeHubRpcToAnvil(
+      extensionContext,
+      env.ANVIL_MAINNET_RPC,
+      env.ANVIL_LINEA_RPC,
+    )
 
-    // Context-level route: intercept Hub's own RPC calls (wagmi http transports).
-    // MetaMask SW requests are handled by Layer 1 (file-level fetch patch).
-    //
-    // Chain discovery: 1) ?chainId= query param, 2) path/hostname lookup,
-    // 3) eth_chainId probe. Path is checked before hostname because the puzzle-auth
-    // proxy (snt.eth-rpc.status.im) serves multiple chains under one host.
-    // Check Linea FIRST — 'linea-mainnet.infura.io' contains 'mainnet.infura.io'.
-    const getChainIdFromUrl = (url: string): number | null => {
-      try {
-        const parsed = new URL(url)
-        const { hostname, pathname } = parsed
-        if (KNOWN_LINEA_PATHS.some(p => pathname.includes(p)))
-          return CHAIN_ID_LINEA
-        if (KNOWN_MAINNET_PATHS.some(p => pathname.includes(p)))
-          return CHAIN_ID_MAINNET
-        if (KNOWN_LINEA_HOSTS.some(h => hostname.includes(h)))
-          return CHAIN_ID_LINEA
-        if (KNOWN_MAINNET_HOSTS.some(h => hostname.includes(h)))
-          return CHAIN_ID_MAINNET
-      } catch {
-        // ignore URL parsing errors
-      }
-      return null
-    }
-
-    const rpcRedirectCache = new Map<string, string | null>()
-    const txReceiptMethodPattern = /"method"\s*:\s*"eth_getTransactionReceipt"/
-
-    const hasNonNullRpcResult = (responseBody: string): boolean => {
-      try {
-        const parsed = JSON.parse(responseBody) as
-          | { result?: unknown }
-          | Array<{ result?: unknown }>
-        if (Array.isArray(parsed)) {
-          return parsed.some(
-            item => item && item.result !== null && item.result !== undefined,
-          )
-        }
-        return parsed.result !== null && parsed.result !== undefined
-      } catch {
-        return false
-      }
-    }
-
-    const forwardRpcToAnvil = async (anvilUrl: string, body: string) => {
-      const res = await fetch(anvilUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-      })
-      return {
-        status: res.status,
-        body: await res.text(),
-      }
-    }
-
-    await extensionContext.route('**/*', async route => {
-      const request = route.request()
-      if (request.method() !== 'POST') return route.continue()
-
-      const postData = request.postData()
-      if (!postData?.includes('"jsonrpc"')) return route.continue()
-      if (postData.includes('"method":"linea_')) return route.continue()
-
-      if (postData.includes('"method":"eth_estimateGas"')) {
-        const idMatch = postData.match(/"id"\s*:\s*(\d+)/)
-        const id = idMatch ? idMatch[1] : '1'
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: `{"jsonrpc":"2.0","id":${id},"result":"${MOCK_GAS_ESTIMATE_HEX}"}`,
-        })
-      }
-
-      const url = request.url()
-      if (url.startsWith('chrome-extension:') || url.includes('localhost')) {
-        return route.continue()
-      }
-
-      if (!rpcRedirectCache.has(url)) {
-        const chainIdParam = new URL(url).searchParams.get('chainId')
-        if (chainIdParam) {
-          const chainId = Number(chainIdParam)
-          if (chainId === CHAIN_ID_MAINNET)
-            rpcRedirectCache.set(url, env.ANVIL_MAINNET_RPC)
-          else if (chainId === CHAIN_ID_LINEA)
-            rpcRedirectCache.set(url, env.ANVIL_LINEA_RPC)
-          else rpcRedirectCache.set(url, null)
-        } else {
-          const knownChainId = getChainIdFromUrl(url)
-          if (knownChainId !== null) {
-            if (knownChainId === CHAIN_ID_MAINNET)
-              rpcRedirectCache.set(url, env.ANVIL_MAINNET_RPC)
-            else if (knownChainId === CHAIN_ID_LINEA)
-              rpcRedirectCache.set(url, env.ANVIL_LINEA_RPC)
-            else rpcRedirectCache.set(url, null)
-          } else {
-            let probeResult: string | null = null
-            for (
-              let attempt = 0;
-              attempt < MAX_CHAIN_ID_PROBE_ATTEMPTS;
-              attempt++
-            ) {
-              try {
-                const probe = await fetch(url, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    jsonrpc: '2.0',
-                    method: 'eth_chainId',
-                    params: [],
-                    id: 1,
-                  }),
-                })
-                const json = (await probe.json()) as { result: string }
-                const chainId = parseInt(json.result, 16)
-                if (chainId === CHAIN_ID_MAINNET)
-                  probeResult = env.ANVIL_MAINNET_RPC
-                else if (chainId === CHAIN_ID_LINEA)
-                  probeResult = env.ANVIL_LINEA_RPC
-                break
-              } catch (err) {
-                if (attempt === 0) {
-                  console.warn(
-                    `[anvil-intercept] Probe attempt 1 failed for ${url}, retrying...`,
-                  )
-                  await new Promise(r => setTimeout(r, 500))
-                } else {
-                  console.warn(
-                    `[anvil-intercept] Probe failed permanently for ${url}: ${err}`,
-                  )
-                }
-              }
-            }
-            rpcRedirectCache.set(url, probeResult)
-          }
-        }
-      }
-
-      const anvilUrl = rpcRedirectCache.get(url)
-      if (!anvilUrl) {
-        // Diagnostic: unmocked JSON-RPC is forwarded to the real network.
-        // Useful to identify which call MetaMask/Hub is stuck on when a
-        // confirmation popup never becomes confirmable (WETH debug).
-        const methodMatch = postData.match(/"method"\s*:\s*"([^"]+)"/)
-        const method = methodMatch ? methodMatch[1] : '?'
-        console.log(`[anvil-intercept] passthrough method=${method} url=${url}`)
-        return route.continue()
-      }
-
-      // Receipt requests may hit the wrong fork after network switches —
-      // try both forks before returning null
-      const isTxReceiptRequest = txReceiptMethodPattern.test(postData)
-      const fallbackAnvilUrl =
-        anvilUrl === env.ANVIL_LINEA_RPC
-          ? env.ANVIL_MAINNET_RPC
-          : env.ANVIL_LINEA_RPC
-
-      try {
-        const primary = await forwardRpcToAnvil(anvilUrl, postData)
-
-        if (!isTxReceiptRequest) {
-          return route.fulfill({
-            status: primary.status,
-            contentType: 'application/json',
-            body: primary.body,
-          })
-        }
-
-        if (primary.status === 200 && hasNonNullRpcResult(primary.body)) {
-          return route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: primary.body,
-          })
-        }
-
-        const fallback = await forwardRpcToAnvil(fallbackAnvilUrl, postData)
-        if (fallback.status === 200 && hasNonNullRpcResult(fallback.body)) {
-          return route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: fallback.body,
-          })
-        }
-
-        return route.fulfill({
-          status: primary.status,
-          contentType: 'application/json',
-          body: primary.body,
-        })
-      } catch {
-        return route.abort('connectionrefused')
-      }
-    })
-
-    let connectedPage: Page | null = null
-
-    for (let attempt = 1; attempt <= MAX_CONNECT_ATTEMPTS; attempt++) {
-      let page: Page | null = null
-      try {
-        page = await extensionContext.newPage()
-
-        // Block wallet_addEthereumChain BEFORE navigation.
-        // addInitScript runs before any page script, eliminating the race
-        // where the Hub fires addEthereumChain before a post-goto evaluate().
-        await page.addInitScript(() => {
-          function patchEthereum() {
-            const eth = (window as any).ethereum
-            if (!eth || eth.__addChainBlocked) return false
-            eth.__addChainBlocked = true
-            const orig = eth.request.bind(eth)
-
-            eth.request = async (args: any) => {
-              if (args.method === 'wallet_addEthereumChain') {
-                console.log('[eth-patch] blocked wallet_addEthereumChain')
-                return null
-              }
-              return orig(args)
-            }
-            return true
-          }
-          if (!patchEthereum()) {
-            const id = setInterval(() => {
-              if (patchEthereum()) clearInterval(id)
-            }, 10)
-            setTimeout(() => clearInterval(id), 5_000)
-          }
-        })
-
-        page.on('console', msg => {
-          const text = msg.text()
-          if (text.includes('[eth-patch]') || msg.type() === 'error')
-            console.log(`[hub-page][${msg.type()}] ${text}`)
-        })
-        page.on('pageerror', err => {
-          console.log(`[hub-page][pageerror] ${err.message}`)
-        })
-
-        const connectStart = Date.now()
-        await page.goto(env.BASE_URL, {
-          waitUntil: 'domcontentloaded',
-          timeout: HUB_PAGE_LOAD_TIMEOUT_MS,
-        })
-        console.log(
-          `[anvil-fixture] Hub loaded in ${Date.now() - connectStart}ms`,
-        )
-
-        await metamask.connectToDApp(page)
-        connectedPage = page
-        break
-      } catch (err) {
-        console.warn(
-          `[anvil-fixture] Connect attempt ${attempt}/${MAX_CONNECT_ATTEMPTS} failed: ${err}`,
-        )
-        if (page) await page.close().catch(() => {})
-        if (attempt === MAX_CONNECT_ATTEMPTS) throw err
-        await new Promise(r => setTimeout(r, RETRY_DELAY_MS))
-      }
-    }
-
-    // Dismiss any addEthereumChain that slipped through before the patch activated
-    await metamask.dismissPendingAddNetwork()
-
-    await use(connectedPage!)
+    await use(await openHubPage(extensionContext, env.BASE_URL))
 
     await extensionContext.unrouteAll({ behavior: 'ignoreErrors' })
   },
 })
+
+async function fundEth(helper: AnvilRpcHelper): Promise<void> {
+  await Promise.all([
+    helper.setEthBalance(ANVIL_FUND_ETH_WEI),
+    helper.setEthBalance(ANVIL_FUND_ETH_WEI, helper.lineaRpc),
+  ])
+}

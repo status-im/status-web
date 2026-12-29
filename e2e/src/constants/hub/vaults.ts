@@ -32,3 +32,9 @@ export const TEST_VAULTS = {
     chainId: 1,
   },
 } as const
+
+export const GUSD_STABLECOIN_VAULTS = [
+  '0x4825eFF24F9B7b76EEAFA2ecc6A1D5dFCb3c1c3f',
+  '0xB8280955aE7b5207AF4CDbdCd775135Bd38157fE',
+  '0x6133dA4Cd25773Ebd38542a8aCEF8F94cA89892A',
+] as const
