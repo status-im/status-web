@@ -16,7 +16,7 @@ import { WalletOnboardingPage } from '@pages/wallet/onboarding.page.js'
 import { WalletPortfolioPage } from '@pages/wallet/portfolio.page.js'
 import { WalletSendModalPage } from '@pages/wallet/send-modal.page.js'
 import { WalletSwapDrawerPage } from '@pages/wallet/swap-drawer.page.js'
-import { chromium, test as base } from '@playwright/test'
+import { chromium, expect, test as base } from '@playwright/test'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -33,12 +33,18 @@ import type { BrowserContext, Page } from '@playwright/test'
  * Wallet-extension E2E fixture.
  *
  * Loads the Status wallet dev build, redirects all chain I/O to the local Anvil
- * mainnet fork (via apps/api -> rpc-router, wired by the webServer/env), onboards
- * a seed, and renders a funded portfolio through the data seam.
+ * mainnet fork (via apps/api -> rpc-router, wired by the webServer/env), and
+ * renders a funded portfolio through the data seam.
  *
- * Isolation: mainnet fork is snapshotted after the first funding; every test
- * reverts to that snapshot and re-funds, so on-chain state never bleeds between
- * tests. Requires workers: 1 (module-level snapshot state).
+ * Onboarding: the seed is imported through the UI once per worker. Every test
+ * starts Chrome on its own copy of that profile. The session key lives in
+ * chrome.storage.session, so each test starts with a locked wallet and the
+ * password prompt always shows.
+ *
+ * Isolation: each test runs between a snapshot and a revert of the mainnet fork.
+ * evm_revert keeps pending transactions and the next base fee, so the fixture
+ * mines before it reverts and sets the base fee before each test. Requires
+ * workers: 1 (one shared fork).
  *
  * Native ETH source only (Anvil can't serve Alchemy enhanced APIs); the seam
  * supplies the portfolio list + a balance-patched nativeToken so the send/swap
@@ -46,14 +52,17 @@ import type { BrowserContext, Page } from '@playwright/test'
  */
 
 const FUND_WEI = BigInt(WALLET_FUND_ETH) * 10n ** 18n
-
-// Module-level — safe with workers: 1.
-let baseSnapshot: string | null = null
+const CALM_BASE_FEE_WEI = 10n ** 9n
 
 // Seam controller per context, so the `dataSeam` fixture can expose the same
 // controller installed once by `walletContext` (avoids double-registering routes).
 const seamControllers = new WeakMap<BrowserContext, WalletDataSeamController>()
 const lifiMocks = new WeakMap<BrowserContext, LifiMock>()
+
+export interface WalletWorkerFixtures {
+  fundedFork: AnvilRpcHelper
+  onboardedProfile: string
+}
 
 export interface WalletFixtures {
   anvilRpc: AnvilRpcHelper
@@ -68,24 +77,78 @@ export interface WalletFixtures {
   swapDrawer: WalletSwapDrawerPage
 }
 
-export const test = base.extend<WalletFixtures>({
-  // --- Anvil mainnet fork: fund + snapshot/revert isolation -------------------
-  anvilRpc: async ({}, use, testInfo) => {
-    if (testInfo.config.workers > 1) {
-      throw new Error(
-        'wallet-extension.fixture requires workers: 1 (module-level snapshot state).',
+async function launchWallet(
+  profileDir: string,
+  walletAddress: string,
+): Promise<BrowserContext> {
+  const nativeTokenBody = await captureNativeTokenBody(
+    walletAddress,
+    WALLET_FUND_ETH,
+  )
+  const headless = process.env.E2E_HEADLESS === '1'
+  const context = await chromium.launchPersistentContext(profileDir, {
+    channel: 'chromium',
+    headless,
+    args: [
+      `--disable-extensions-except=${WALLET_EXTENSION_PATH}`,
+      `--load-extension=${WALLET_EXTENSION_PATH}`,
+      '--no-first-run',
+      '--disable-default-apps',
+      ...(headless
+        ? [`--screen-info={${WALLET_VIEWPORT.width}x${WALLET_VIEWPORT.height}}`]
+        : []),
+    ],
+    viewport: WALLET_VIEWPORT,
+  })
+
+  // Install the data seam once, before any page loads, so the extension's
+  // first portfolio/token reads are served from it.
+  const lifi = createLifiMock()
+  const controller = await installWalletDataSeam(context, {
+    ethBalance: WALLET_FUND_ETH,
+    nativeTokenBody,
+    lifi,
+    logUnmocked: false,
+  })
+  seamControllers.set(context, controller)
+  lifiMocks.set(context, lifi)
+
+  return context
+}
+
+async function openWalletPage(context: BrowserContext): Promise<Page> {
+  const findExtensionTab = () =>
+    context.pages().find(page => page.url().startsWith('chrome-extension://'))
+
+  await expect
+    .poll(() => !!findExtensionTab(), {
+      message: 'the extension did not open its tab',
+      timeout: 30_000,
+      intervals: [50],
+    })
+    .toBe(true)
+
+  const page = findExtensionTab()!
+  await page.goto(new URL(WALLET_PAGE, page.url()).href)
+  return page
+}
+
+export const test = base.extend<WalletFixtures, WalletWorkerFixtures>({
+  fundedFork: [
+    async ({}, use, workerInfo) => {
+      if (workerInfo.config.workers > 1) {
+        throw new Error(
+          'wallet-extension.fixture requires workers: 1 (one shared fork).',
+        )
+      }
+
+      const env = loadEnvConfig()
+      const helper = new AnvilRpcHelper(
+        env.ANVIL_MAINNET_RPC,
+        env.ANVIL_LINEA_RPC,
+        deriveWalletAddress(requireWalletSeedPhrase()),
       )
-    }
 
-    const env = loadEnvConfig()
-    const walletAddress = deriveWalletAddress(requireWalletSeedPhrase())
-    const helper = new AnvilRpcHelper(
-      env.ANVIL_MAINNET_RPC,
-      env.ANVIL_LINEA_RPC,
-      walletAddress,
-    )
-
-    if (!baseSnapshot) {
       // Light reachability check only — requireHealthy() reads contract code
       // (SNT/WETH/LINEA) which triggers archive requests the non-archive fork
       // upstream rejects. The wallet send/swap flows don't need those contracts.
@@ -95,54 +158,58 @@ export const test = base.extend<WalletFixtures>({
         )
       }
       await helper.setEthBalance(FUND_WEI)
-      baseSnapshot = await helper.snapshot(helper.mainnetRpc)
-    } else {
-      try {
-        await helper.revert(baseSnapshot, helper.mainnetRpc)
-      } catch {
-        await helper.setEthBalance(FUND_WEI)
-      }
-      // evm_revert consumes the snapshot; take a fresh one for the next test.
-      baseSnapshot = await helper.snapshot(helper.mainnetRpc)
-    }
 
+      await use(helper)
+    },
+    { scope: 'worker' },
+  ],
+
+  onboardedProfile: [
+    async ({ fundedFork }, use) => {
+      const profileDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'pw-wallet-onboarded-'),
+      )
+      const context = await launchWallet(profileDir, fundedFork.walletAddress)
+      const page = await openWalletPage(context)
+
+      const onboarding = new WalletOnboardingPage(page)
+      await onboarding.waitForReady()
+      await onboarding.importWallet(
+        requireWalletSeedPhrase(),
+        WALLET_TEST_PASSWORD,
+      )
+      await expect(
+        page.getByText(fundedFork.walletAddress, { exact: true }),
+        'the imported account is not the one funded on the fork',
+      ).toBeVisible()
+      await context.close()
+
+      await use(profileDir)
+
+      fs.rmSync(profileDir, { recursive: true, force: true })
+    },
+    { scope: 'worker' },
+  ],
+
+  // --- Anvil mainnet fork: snapshot/revert isolation --------------------------
+  anvilRpc: async ({ fundedFork }, use) => {
+    const snapshot = await fundedFork.snapshot()
     // Auto-mine by default; congestion profiles override per-test.
-    await helper.enableAutoMining()
+    await fundedFork.enableAutoMining()
+    await fundedFork.setNextBlockBaseFee(CALM_BASE_FEE_WEI)
+    await fundedFork.mineBlock()
 
-    await use(helper)
+    await use(fundedFork)
+
+    await fundedFork.mineBlock()
+    await fundedFork.revert(snapshot)
   },
 
-  // --- Wallet context: launch, seam, (fund-derived) balances ------------------
-  walletContext: async ({ anvilRpc }, use) => {
-    const walletAddress = anvilRpc.walletAddress
-    const nativeTokenBody = await captureNativeTokenBody(
-      walletAddress,
-      WALLET_FUND_ETH,
-    )
-
+  // --- Wallet context: launch on a copy of the onboarded profile, seam --------
+  walletContext: async ({ anvilRpc, onboardedProfile }, use) => {
     const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pw-wallet-'))
-    const context = await chromium.launchPersistentContext(profileDir, {
-      headless: false,
-      args: [
-        `--disable-extensions-except=${WALLET_EXTENSION_PATH}`,
-        `--load-extension=${WALLET_EXTENSION_PATH}`,
-        '--no-first-run',
-        '--disable-default-apps',
-      ],
-      viewport: WALLET_VIEWPORT,
-    })
-
-    // Install the data seam once, before any page loads, so the extension's
-    // first portfolio/token reads are served from it.
-    const lifi = createLifiMock()
-    const controller = await installWalletDataSeam(context, {
-      ethBalance: WALLET_FUND_ETH,
-      nativeTokenBody,
-      lifi,
-      logUnmocked: false,
-    })
-    seamControllers.set(context, controller)
-    lifiMocks.set(context, lifi)
+    fs.cpSync(onboardedProfile, profileDir, { recursive: true })
+    const context = await launchWallet(profileDir, anvilRpc.walletAddress)
 
     await use(context)
 
@@ -166,23 +233,8 @@ export const test = base.extend<WalletFixtures>({
 
   // --- Onboarded page on the portfolio ---------------------------------------
   walletPage: async ({ walletContext }, use) => {
-    const env = loadEnvConfig()
-
-    const sw =
-      walletContext.serviceWorkers()[0] ??
-      (await walletContext.waitForEvent('serviceworker', { timeout: 30_000 }))
-    const extensionId = new URL(sw.url()).host
-
-    const page = await walletContext.newPage()
-    await page.goto(`chrome-extension://${extensionId}/${WALLET_PAGE}`)
-    await page.waitForLoadState('domcontentloaded')
-
-    const onboarding = new WalletOnboardingPage(page)
-    await onboarding.waitForReady()
-    await onboarding.importWallet(env.WALLET_SEED_PHRASE, WALLET_TEST_PASSWORD)
-
-    const portfolio = new WalletPortfolioPage(page)
-    await portfolio.waitForReady()
+    const page = await openWalletPage(walletContext)
+    await new WalletPortfolioPage(page).waitForReady()
 
     await use(page)
   },
@@ -200,4 +252,4 @@ export const test = base.extend<WalletFixtures>({
   },
 })
 
-export { expect } from '@playwright/test'
+export { expect }

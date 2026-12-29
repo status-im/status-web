@@ -101,7 +101,6 @@ test.describe('Wallet — send ETH under network conditions', () => {
         timeout: 15_000,
       })
       await sendModal.gasShiftedButton().click()
-      await sendModal.passwordPromptIfShown(WALLET_TEST_PASSWORD)
 
       // On success the modal closes; assert the send actually landed on-chain.
       await sendModal.waitForSuccess()
