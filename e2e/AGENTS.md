@@ -5,10 +5,6 @@ Rules for agents working in `e2e/`. The root [AGENTS.md](../AGENTS.md) applies t
 ## Commands
 
 - `pnpm test` runs the suite CI runs: smoke, wallet-flows and anvil.
-- `pnpm test:smoke` runs `@smoke` only: no wallet, no forks, and it still starts the local Hub.
-- `pnpm test:wallet` needs the MetaMask extension from `pnpm setup:metamask` and a seed in `.env`.
-- `pnpm test:anvil`, `pnpm test:all` and `pnpm test:ci` start the Docker forks and stop them afterwards.
-- `pnpm test:status-app` runs `@status-app` from `playwright.status-app.config.ts` against `STATUS_APP_URL` (default `http://localhost:3001`). Start the app first.
 - `pnpm anvil:up` and `pnpm anvil:down` are for when you call `playwright test` yourself against `@anvil`.
 - `pnpm test:wallet-send` and `pnpm test:wallet-swap` need `pnpm setup:wallet` and a running `apps/api`. `pnpm test:wallet-onboarding` runs `setup:wallet` itself and needs no backend. Keep all three opt-in; do not add them to `pnpm test`.
 
@@ -21,6 +17,7 @@ Rules for agents working in `e2e/`. The root [AGENTS.md](../AGENTS.md) applies t
 - Assert on structure, not on copy that editors change (post titles, job names, headline text).
 - Check GitHub releases through `@helpers/github-releases`, never with requests to github.com: GitHub answers anonymous traffic there with 504s when it is under load.
 - A known site bug that logs a console error goes in `src/constants/status-app.ts` with a comment saying what is broken. Delete the entry when the bug is fixed.
+- New workspace dependency or cross-suite import: update `paths` in `.github/workflows/e2e.yml` or `e2e-wallet.yml`, or CI skips the suite.
 
 ## Caveats
 

@@ -4,6 +4,7 @@ services:
   erpc:
     image: ghcr.io/erpc/erpc:latest
     platform: ${DOCKER_PLATFORM:-linux/amd64}
+    stop_signal: SIGKILL
     volumes:
       - ./erpc.yaml:/erpc.yaml:ro
     environment:
