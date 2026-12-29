@@ -21,9 +21,11 @@ The jobs share the [`setup`](../.github/actions/setup/action.yml) action. The pn
 
 On a pull request, the `Lint, typecheck and test` job runs `prettier --check` on the files that differ from the base branch. Files the pull request does not touch are not checked, so old unformatted files only fail once someone changes or renames them. The step also runs when lint or a test fails. It comes after them because the Tailwind plugin of Prettier loads the built `dist` of the packages.
 
+The [pre-commit hook](../.husky/pre-commit) first runs the `lint-staged` rules of each workspace, which can block the commit, then formats every staged file CI would check. If Prettier fails in that second pass, for example because the packages are not built, the hook prints the error and lets the commit through. It skips that pass when a file is partly staged, because `lint-staged` can put the unstaged lines back in the wrong place.
+
 To fix a failure, run `pnpm format:changed`. It formats new files and those that differ from your local `origin/develop`, so fetch first. If Prettier cannot find a module, run `pnpm build` once.
 
-The Markdown and MDX files in `apps/status.app/content` are ignored, because Prettier breaks lists inside MDX components. The pre-commit hook runs remark on them instead.
+The Markdown and MDX files in `apps/status.app/content` are ignored, because Prettier breaks lists inside MDX components. The `lint-staged` rules of status.app run remark on them instead.
 
 ## Turbo cache
 
