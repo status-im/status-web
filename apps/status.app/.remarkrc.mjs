@@ -46,15 +46,15 @@
 
 // import remarkPresetLintConsistent from 'remark-preset-lint-consistent'
 // import remarkPresetLintRecommended from 'remark-preset-lint-recommended'
-import remarkLintListItemIndent from 'remark-lint-list-item-indent'
 import remarkMdx from 'remark-mdx'
 // import remarkParse from 'remark-parse'
 import remarkPresetWoorm from 'remark-preset-wooorm'
 // import remarkPresetLintMarkdownStyleGuide from 'remark-preset-lint-markdown-style-guide'
-import remarkLintMaximumLineLength from 'remark-lint-maximum-line-length'
 // import remarkFrontmatter from 'remark-frontmatter'
 // import remarkLint from 'remark-lint'
 import remarkGfm from 'remark-gfm'
+import remarkMessageControl from 'remark-message-control'
+import remarkPresetPrettier from 'remark-preset-prettier'
 import remarkPreset from '@1stg/remark-preset'
 // import remarkValidateLinks from 'remark-validate-links'
 import remarkRetext from 'remark-retext'
@@ -76,6 +76,59 @@ import remarkLintOrderedListMarkerValue from 'remark-lint-ordered-list-marker-va
 remarkPresetWoorm.plugins.splice(3, 1)
 // index 9 = remarkValidateLinks in @1stg/remark-preset
 remarkPreset.plugins.splice(9, 1)
+
+const ruleId = plugin => plugin.name.replace('remark-lint:', '')
+
+const disabledRules = [
+  'file-extension',
+  'first-heading-level',
+  'heading-increment',
+  'heading-style',
+  'list-item-indent',
+  'list-item-spacing',
+  'maximum-heading-length',
+  'maximum-line-length',
+  'mdx-jsx-attribute-sort',
+  'media-style',
+  'no-duplicate-headings',
+  'no-duplicate-headings-in-section',
+  'no-emphasis-as-heading',
+  'no-html',
+  'table-pipe-alignment',
+  ...remarkPresetPrettier.plugins.map(([plugin]) => ruleId(plugin)),
+]
+
+const turnOff = plugins =>
+  plugins.flatMap(entry => {
+    const [plugin] = [entry].flat()
+    if (plugin.plugins) return turnOff(plugin.plugins)
+    return disabledRules.includes(ruleId(plugin)) ? [[plugin, false]] : []
+  })
+
+function printExpression({ value }, _, state) {
+  const container = state.stack.findLastIndex(
+    name => name === 'listItem' || name === 'blockquote'
+  )
+  const depth = state.stack
+    .slice(container + 1)
+    .filter(name => name === 'mdxJsxFlowElement').length
+  const lines = state.indentLines(value, (line, index, blank) => {
+    if (index === 0 || blank) return line
+    if (depth === 0) return `  ${line}`
+    const indent = line.length - line.trimStart().length
+    return line.slice(Math.min(indent, 2 * (depth - 1)))
+  })
+  return `{${lines}}`
+}
+
+function remarkStableExpressionIndent() {
+  this.data().toMarkdownExtensions.push({
+    handlers: {
+      mdxFlowExpression: printExpression,
+      mdxTextExpression: printExpression,
+    },
+  })
+}
 
 /** @type {Array<import('unified').Plugin | import('unified').Preset>} */
 const plugins = [
@@ -137,29 +190,11 @@ const plugins = [
 
   // remarkLint,
   // [remarkFrontmatter, { type: 'custom', marker: { open: '<', close: '>' } }],
-  [remarkLintListItemIndent, 'space'],
   // remarkParse,
-  [remarkLintMaximumLineLength, 'off'],
   remarkGfm,
-  ['remark-lint-no-html', false],
-  ['remark-lint-emphasis-marker', '_'],
   ['remark-lint-no-undefined-references'],
 
-  ['remark-lint-heading-style', false],
-  ['remark-lint-list-item-indent', false],
-  ['remark-lint-maximum-heading-length', false],
-  ['remark-lint-maximum-line-length', false],
-  ['remark-lint-no-duplicate-headings', false],
-  ['remark-lint-no-duplicate-headings-in-section', false],
-  ['remark-lint-list-item-spacing', false],
-  ['remark-lint-heading-increment', false],
-
-  ['remark-lint-emphasis-marker', '_'],
-
   // ['remark-lint-file-extension'],
-  ['remark-lint-file-extension', false],
-  ['remark-lint-no-emphasis-as-heading', false],
-  ['remark-lint-table-pipe-alignment', false],
   // Disabled because remark-validate-links doesn't support .mdx files
   // [
   //   remarkValidateLinks,
@@ -181,15 +216,30 @@ const plugins = [
   // ['retext-quotes', false],
   // ['remark-lint-no-consecutive-blank-lines', false],
 
-  ['remark-lint-first-heading-level', false],
-
   // note: resets rules like `'remark-lint-maximum-line-length'`
   ['remark-preset-prettier'],
+  ...turnOff([remarkPresetWoorm, remarkPreset]),
 
   ['remark-lint-ordered-list-marker-value', false],
   // ['remark-lint-ordered-list-marker-value', 'one'],
   [remarkLintOrderedListMarkerValue, 'one'],
   ['remark-github', false],
+  remarkStableExpressionIndent,
+  [
+    remarkMessageControl,
+    {
+      name: 'retext',
+      source: [
+        'retext-contractions',
+        'retext-diacritics',
+        'retext-indefinite-article',
+        'retext-quotes',
+        'retext-redundant-acronyms',
+        'retext-repeated-words',
+        'retext-sentence-spacing',
+      ],
+    },
+  ],
 ]
 
 /** @type {import('unified').Preset} */
