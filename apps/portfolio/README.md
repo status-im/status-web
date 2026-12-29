@@ -39,3 +39,4 @@ authorization first; see [Vercel](../../docs/deployment.md#vercel).
 
 - [Architecture](../../docs/architecture.md): how `@status-im/wallet` feeds this app.
 
+
