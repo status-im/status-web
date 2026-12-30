@@ -11,7 +11,8 @@ variables, cache headers and security settings have to look the way they do. The
 
 `apps/hub`, `apps/status.network` and `apps/get.status.app` export to static files. status.app
 cannot: public API routes, ISR, middleware and server actions need a process. The image therefore ships Next.js `output: 'standalone'` and runs
-`node apps/status.app/server.js` in a `node:22-slim` Debian container (`ARG NODE_VERSION=22.13.1`).
+`node apps/status.app/server.js` in a Debian bookworm slim container (`ARG NODE_VERSION` sets the
+Node version).
 
 The base image is Debian slim, not Alpine, because several native modules in the workspace (keccak,
 `unrs-resolver`) publish glibc-only binaries and would compile from source on musl.
@@ -335,6 +336,6 @@ pages retain hourly ISR, so the first visit and later revalidation may contact G
 not a complete static export.
 
 The main blog listing and its numbered pages (`/blog/page/<n>`) read the same complete build-time
-index as search, split into pages of `BLOG_PAGE_SIZE` posts. A page number past the end returns
-404. They do not request Ghost while serving readers. Deploy again to publish changes to these
-lists.
+index as search, split into pages of `BLOG_PAGE_SIZE` posts. A page number past the end
+returns 404. They do not request Ghost while serving readers. Deploy again to publish changes to
+these lists.

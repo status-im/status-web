@@ -50,6 +50,6 @@
     "metamaskVersion": "13.18.1"
   },
   "engines": {
-    "node": "22.x"
+    "node": "26.x"
   }
 }

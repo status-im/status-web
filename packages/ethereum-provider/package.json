@@ -19,7 +19,7 @@
     "./package.json": "./package.json"
   },
   "engines": {
-    "node": "22.x"
+    "node": "26.x"
   },
   "scripts": {
     "preinstall": "npx only-allow pnpm",

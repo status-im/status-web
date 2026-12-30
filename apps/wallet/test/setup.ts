@@ -1,7 +1,8 @@
 import { beforeEach, vi } from 'vitest'
 
-// Node 22 has no Web Locks API. Model its shared, exclusive queue for tests,
-// including modules loaded independently to represent extension contexts.
+// Node shares one Web Locks manager across a process. Model its shared, exclusive
+// queue per test instead, including modules loaded independently to represent
+// extension contexts.
 beforeEach(() => {
   const queues = new Map<string, Promise<unknown>>()
   vi.stubGlobal('navigator', {
