@@ -53,9 +53,11 @@ Drizzle. The packages build with Vite and the components have a Storybook.
 
 ## Getting started
 
-You need Node.js 26 (`.node-version` pins the exact version) and pnpm 9.12.3 (`packageManager` in
-`package.json`). [Nix](https://nixos.org/download.html) is optional: `nix develop` gives you the
-dev shell with Node 26, pnpm, Foundry and ghp-import.
+You need Node.js 26.15.1 (pinned in `.node-version`) and pnpm 9.12.3 (`packageManager` in
+`package.json`). We pin the exact Node version because earlier Node 26 releases have a critical
+`JSON.parse` flaw, CVE-2026-143945. [Nix](https://nixos.org/download.html) is optional:
+`nix develop` gives you the dev shell with Node 26, pnpm, Foundry and ghp-import on Linux and Apple
+silicon Macs. Intel Macs are not supported by the dev shell.
 
 ```bash
 git clone https://github.com/status-im/status-web.git
