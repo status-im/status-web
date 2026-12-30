@@ -11,11 +11,14 @@ variables, cache headers and security settings have to look the way they do. The
 
 `apps/hub`, `apps/status.network` and `apps/get.status.app` export to static files. status.app
 cannot: public API routes, ISR, middleware and server actions need a process. The image therefore ships Next.js `output: 'standalone'` and runs
-`node apps/status.app/server.js` in a Debian bookworm slim container (`ARG NODE_VERSION` sets the
-Node version).
+`node apps/status.app/server.js` in a `node:<version>-bookworm-slim` container. `ARG NODE_VERSION`
+sets the Node version and defaults to 26.15.1, the version the rest of the repo pins.
 
 The base image is Debian slim, not Alpine, because several native modules in the workspace (keccak,
 `unrs-resolver`) publish glibc-only binaries and would compile from source on musl.
+
+The Node 26 images no longer ship Corepack, so the base stage installs pnpm with
+`npm install --global pnpm@${PNPM_VERSION}`. `ARG PNPM_VERSION` defaults to 9.12.3.
 
 ## Services the image expects
 

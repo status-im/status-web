@@ -17,6 +17,8 @@ A new push to a pull request cancels the run in progress. Pushes to `develop` an
 
 The jobs share the [`setup`](../.github/actions/setup/action.yml) action. The pnpm store is not cached: restoring it takes as long as downloading the packages. Submodules are cloned in the background during the install, at depth 1, so `git log` in a build sees only the last commit.
 
+The E2E workflows ([`e2e.yml`](../.github/workflows/e2e.yml), [`e2e-wallet.yml`](../.github/workflows/e2e-wallet.yml) and [`e2e-daily.yml`](../.github/workflows/e2e-daily.yml)) install the Node version in the root [`.node-version`](../.node-version), currently 26.15.1. A pull request that changes that file runs all three, so a Node upgrade is tested before it merges.
+
 ## Formatting
 
 On a pull request, the `Lint, typecheck and test` job runs `prettier --check` on the files that differ from the base branch. Files the pull request does not touch are not checked, so old unformatted files only fail once someone changes or renames them. The step also runs when lint or a test fails. It comes after them because the Tailwind plugin of Prettier loads the built `dist` of the packages.
