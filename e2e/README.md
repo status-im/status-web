@@ -70,7 +70,7 @@ The suite runs in two projects, `chromium` (Desktop Chrome) and `firefox` (Deskt
 
 The suite reads its settings from the shell, `e2e/.env.local` or `e2e/.env`, in that order of precedence; `.env.example` lists them. Every test is read-only: it opens forms and dialogs but never submits them.
 
-Against localhost only uncaught page errors fail a test, because `next dev` logs React warnings that production strips; set `E2E_STRICT_CONSOLE=1` for a local production build. The sitemap test checks 30 entries unless `SITEMAP_SAMPLE` says otherwise (`all` in CI). The `/insights` test skips on localhost: Hasura only answers CORS for the status.app origins.
+Against localhost only uncaught page errors fail a test, because `next dev` logs React warnings that production strips; set `E2E_STRICT_CONSOLE=1` for a local production build. The sitemap test runs in `chromium` only, because it calls the site without a browser, and it sends `E2E_BOT_USER_AGENT` on each entry so the crawl can be picked out in the CDN logs. It checks 30 entries unless `SITEMAP_SAMPLE` says otherwise (`all` in CI). The `/insights` test skips on localhost: Hasura only answers CORS for the status.app origins.
 
 The download tests never call github.com. They read the redirect location that `/api/download/*` returns without following it, look up that release through the GitHub REST API (`api.github.com`), and check that the release is not a draft and that the location is one of its uploaded assets. `GITHUB_TOKEN` is optional locally: when it is set, the lookups are authenticated, and when it is unset they are anonymous, which the API limits to 60 requests an hour per IP. With the GitHub CLI you can pass your own token:
 

@@ -1,4 +1,5 @@
 import { SITEMAP_SAMPLE } from '@config/site.js'
+import { E2E_BOT_USER_AGENT } from '@constants/status-app.js'
 import { expect, test } from '@fixtures/site.fixture.js'
 
 /** Spread `size` picks over the whole list so every section gets a look. */
@@ -25,7 +26,11 @@ test.describe('status.app crawler files', () => {
   test(
     'sitemap entries answer 200',
     { tag: '@status-app' },
-    async ({ request }) => {
+    async ({ request, browserName }) => {
+      test.skip(
+        browserName !== 'chromium',
+        'API requests only: the chromium project already crawls the sitemap',
+      )
       test.setTimeout(SITEMAP_SAMPLE === 'all' ? 600_000 : 180_000)
 
       const response = await request.get('/sitemap.xml')
@@ -43,7 +48,9 @@ test.describe('status.app crawler files', () => {
       const queue = sample(paths, SITEMAP_SAMPLE)
       const worker = async () => {
         for (let path = queue.shift(); path; path = queue.shift()) {
-          const page = await request.get(path)
+          const page = await request.get(path, {
+            headers: { 'user-agent': E2E_BOT_USER_AGENT },
+          })
           if (page.status() !== 200) failures.push(`${page.status()} ${path}`)
         }
       }
