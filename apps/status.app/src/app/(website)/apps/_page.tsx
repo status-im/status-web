@@ -5,7 +5,10 @@ import { getTranslations } from 'next-intl/server'
 
 import { isGetSite } from '~/config/site-scope'
 import { jsonLD, JSONLDScript } from '~/utils/json-ld'
-import { buildLandingPageStructuredData } from '~/utils/structured-data'
+import {
+  buildLandingPageStructuredData,
+  buildStatusAppStructuredData,
+} from '~/utils/structured-data'
 import { Metadata } from '~app/_metadata'
 import { Image, ScreenImage } from '~components/assets'
 import { Body } from '~components/body'
@@ -53,6 +56,7 @@ export default async function AppsPage() {
           description: t('metaDescription'),
           path: '/apps',
         }),
+        buildStatusAppStructuredData(),
       ]
 
   const DESKTOP_FEATURE_LIST: FeatureListProps['list'] = [

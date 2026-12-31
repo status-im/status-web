@@ -1,10 +1,32 @@
-import { SITE_LOGO_URL, SITE_NAME, SITE_URL } from '~/config/site'
+import {
+  SITE_DESCRIPTION,
+  SITE_LOGO_URL,
+  SITE_NAME,
+  SITE_URL,
+} from '~/config/site'
+import { toMetaDescription } from '~app/_metadata'
 
 import { jsonLD } from './json-ld'
 
+import type {
+  AppJSONLDSchema,
+  CollectionPageSchema,
+  PageArticleSchema,
+  PricedSoftwareApplicationSchema,
+} from './json-ld'
 import type { FAQPageSchema, JSONLDSchema } from '@status-im/components'
 
 const STATUS_SITE_URL = SITE_URL
+const GITHUB_URL = 'https://github.com'
+/**
+ * Help docs credit Github usernames. These are the organisation's own account
+ * and the fallback for a doc without an author, not people.
+ */
+const ORGANIZATION_HELP_AUTHORS = ['status', 'status-im']
+const PUBLISHER = {
+  name: SITE_NAME,
+  logo: SITE_LOGO_URL,
+}
 
 export type FAQItem = {
   question: string
@@ -19,6 +41,22 @@ type HelpDocStructuredDataInput = {
   image?: {
     src: string
   }
+  /** Canonical path of the doc, such as `/help/wallet/send-crypto`. */
+  path?: string
+}
+
+type SpecDocStructuredDataInput = {
+  title: string
+  raw: string
+  lastEdited: string | Date
+  authors: string[]
+  path: string
+}
+
+type CollectionPageStructuredDataInput = {
+  name: string
+  description?: string | null
+  path: string
 }
 
 type LandingPageStructuredDataInput = {
@@ -29,14 +67,14 @@ type LandingPageStructuredDataInput = {
 
 export function buildHelpDocStructuredData(
   input: HelpDocStructuredDataInput
-): JSONLDSchema[] {
+): AppJSONLDSchema[] {
   const dateModified = input.lastEdited
     ? normalizeDate(input.lastEdited)
     : undefined
   const faqItems = extractFAQItemsFromMarkdown(input.raw, {
     title: input.title,
   })
-  const schema: JSONLDSchema[] = [
+  const schema: AppJSONLDSchema[] = [
     jsonLD.article({
       headline: input.title,
       description: getMarkdownExcerpt(input.raw),
@@ -45,14 +83,9 @@ export function buildHelpDocStructuredData(
       // `datePublished` rather than derive it from the modified date, which
       // would produce inaccurate Article structured data.
       dateModified,
-      author: {
-        name: getPrimaryAuthor(input.author),
-        type: 'Person',
-      },
-      publisher: {
-        name: SITE_NAME,
-        logo: SITE_LOGO_URL,
-      },
+      author: getHelpDocAuthor(getPrimaryAuthor(input.author)),
+      publisher: PUBLISHER,
+      url: input.path ? toAbsoluteStatusUrl(input.path) : undefined,
     }),
   ]
 
@@ -63,6 +96,52 @@ export function buildHelpDocStructuredData(
   }
 
   return schema
+}
+
+/**
+ * A spec is reference material for implementers, which is what `TechArticle`
+ * is for. Specs have no publish date either, only the date of the last commit.
+ */
+export function buildSpecDocStructuredData(
+  input: SpecDocStructuredDataInput
+): PageArticleSchema {
+  return jsonLD.article({
+    type: 'TechArticle',
+    headline: input.title,
+    description: toMetaDescription(getMarkdownExcerpt(input.raw)),
+    dateModified: normalizeDate(input.lastEdited),
+    author: input.authors.map(name => ({ name, type: 'Person' as const })),
+    publisher: PUBLISHER,
+    url: toAbsoluteStatusUrl(input.path),
+  })
+}
+
+/**
+ * The Status app itself, the same node on every page that declares it. It is
+ * free, which Google reads from the `Offer`.
+ */
+export function buildStatusAppStructuredData(): PricedSoftwareApplicationSchema {
+  return jsonLD.softwareApplication({
+    '@id': `${STATUS_SITE_URL}/#app`,
+    name: SITE_NAME,
+    applicationCategory: 'CommunicationApplication',
+    operatingSystem: 'iOS, Android, macOS, Windows, Linux',
+    url: toAbsoluteStatusUrl('/apps'),
+    description: SITE_DESCRIPTION,
+    isAccessibleForFree: true,
+    price: '0',
+    priceCurrency: 'USD',
+  })
+}
+
+export function buildCollectionPageStructuredData(
+  input: CollectionPageStructuredDataInput
+): CollectionPageSchema {
+  return jsonLD.collectionPage({
+    name: input.name,
+    description: input.description ?? undefined,
+    url: toAbsoluteStatusUrl(input.path),
+  })
 }
 
 export function buildLandingPageStructuredData(
@@ -201,6 +280,22 @@ export function parseAuthors(author: string | undefined): string[] {
 
 function getPrimaryAuthor(author: string | undefined): string {
   return parseAuthors(author)[0] ?? 'Status'
+}
+
+function getHelpDocAuthor(author: string) {
+  if (ORGANIZATION_HELP_AUTHORS.includes(author.toLowerCase())) {
+    return {
+      name: SITE_NAME,
+      url: STATUS_SITE_URL,
+      type: 'Organization' as const,
+    }
+  }
+
+  return {
+    name: author,
+    url: `${GITHUB_URL}/${author}`,
+    type: 'Person' as const,
+  }
 }
 
 function normalizeDate(date: string | Date): string {

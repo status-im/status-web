@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server'
 
 import { isBlogInMaintenance } from '~/config/blog-maintenance'
 import { JSONLDScript } from '~/utils/json-ld'
-import { buildLandingPageStructuredData } from '~/utils/structured-data'
+import { buildCollectionPageStructuredData } from '~/utils/structured-data'
 import { Metadata } from '~app/_metadata'
 import { Body } from '~components/body'
 import { BLOG_PAGE_SIZE } from '~website/_lib/ghost'
@@ -58,7 +58,7 @@ export default async function BlogPage({ searchParams }: Props) {
   // `SearchAction` it used to carry fed the sitelinks search box, which Google
   // retired, and left Google crawling the literal
   // `/blog?q={search_term_string}` template URL.
-  const webpageSchema = buildLandingPageStructuredData({
+  const webpageSchema = buildCollectionPageStructuredData({
     name: t('title'),
     description: t('description'),
     path: '/blog',
