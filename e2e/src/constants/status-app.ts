@@ -94,6 +94,7 @@ export const STATUS_APP_DESKTOP_DOWNLOADS = [
 /**
  * User agent for direct calls to `/api/download/*`. The route forwards it to
  * Umami, which drops requests from bots, so these checks are not counted as
- * downloads.
+ * downloads. The sitemap test sends it too, so its crawl can be picked out in
+ * the CDN logs.
  */
 export const E2E_BOT_USER_AGENT = 'status-web-e2e-bot/1.0'

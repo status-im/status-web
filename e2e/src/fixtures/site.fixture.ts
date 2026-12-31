@@ -32,7 +32,7 @@ export interface SiteRules {
   strictConsole: boolean
   /**
    * Minimum time between the starts of two tests in one worker. A fresh
-   * context downloads every chunk again, so back-to-back tests can trip a
+   * context loads its pages and images again, so back-to-back tests can trip a
    * server rate limit (logos.co answers 503 past roughly 10 requests a second).
    */
   testIntervalMs: number
@@ -55,6 +55,11 @@ interface SiteFixtures {
 
 // One value per worker process.
 let lastTestStart = 0
+
+const staticAssets = new Map<
+  string,
+  { headers: Record<string, string>; body: Buffer }
+>()
 
 function isSameOrigin(request: Request, baseURL: string | undefined) {
   if (!baseURL) return false
@@ -105,11 +110,45 @@ function withBypassHeader(
   })
 }
 
+async function cacheStaticAssets(
+  context: BrowserContext,
+  baseURL: string | undefined,
+) {
+  const isStaticAsset = (request: Request) =>
+    request.method() === 'GET' &&
+    isSameOrigin(request, baseURL) &&
+    new URL(request.url()).pathname.startsWith('/_next/static/')
+
+  await context.route(
+    url => url.pathname.startsWith('/_next/static/'),
+    route => {
+      const request = route.request()
+      const asset = isStaticAsset(request) && staticAssets.get(request.url())
+      return asset ? route.fulfill({ status: 200, ...asset }) : route.fallback()
+    },
+  )
+
+  context.on('requestfinished', async request => {
+    if (!isStaticAsset(request) || staticAssets.has(request.url())) return
+    const response = await request.response().catch(() => undefined)
+    if (response?.status() !== 200) return
+    const headers = response.headers()
+    if (!headers['cache-control']?.includes('immutable')) return
+    const body = await response.body().catch(() => undefined)
+    if (!body) return
+    delete headers['content-encoding']
+    delete headers['content-length']
+    staticAssets.set(request.url(), { headers, body })
+  })
+}
+
 async function prepareContext(
   context: BrowserContext,
   baseURL: string | undefined,
   blockedRequests: RegExp[],
 ) {
+  await cacheStaticAssets(context, baseURL)
+
   for (const pattern of blockedRequests) {
     await context.route(pattern, route =>
       route.fulfill({
