@@ -36,13 +36,16 @@ export function FeatureMobile() {
   const { featuredVotingContract } = useContracts()
   const { send } = useContractFunction(featuredVotingContract, 'initializeVoting')
   const featuredVotingState = useFeaturedVotingState(activeVoting)
+  // The contract stores the compressed key the vote is sent with, not the key from the link.
   const [isInCooldownPeriod] =
-    useContractCall({
-      abi: featuredVotingContract.interface,
-      address: featuredVotingContract.address,
-      method: 'isInCooldownPeriod',
-      args: [community.publicKey],
-    }) ?? []
+    useContractCall(
+      community && {
+        abi: featuredVotingContract.interface,
+        address: featuredVotingContract.address,
+        method: 'isInCooldownPeriod',
+        args: [community.publicKey],
+      },
+    ) ?? []
   const inFeatured = isInCooldownPeriod
 
   const [showHistory, setShowHistory] = useState(false)
@@ -71,6 +74,7 @@ export function FeatureMobile() {
               !isConnected ||
               !account ||
               !isActive ||
+              !(proposingAmount > 0) ||
               inFeatured ||
               featuredVotingState === 'verification' ||
               featuredVotingState === 'ended'
