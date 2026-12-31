@@ -22,7 +22,7 @@ permissions:
 
 concurrency:
   group: e2e-daily-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   status-app:
@@ -64,7 +64,7 @@ jobs:
         run: cd e2e && pnpm test:status-app --project=${{ matrix.browser }}
         env:
           STATUS_APP_URL: ${{ matrix.url }}
-          SITEMAP_SAMPLE: all
+          SITEMAP_SAMPLE: ${{ github.event_name == 'pull_request' && '30' || 'all' }}
           # Sent as `x-e2e-bypass` on same-origin requests so the CDN can let
           # the run through bot protection. Optional until the rule exists.
           E2E_BYPASS_TOKEN: ${{ secrets.E2E_BYPASS_TOKEN }}
