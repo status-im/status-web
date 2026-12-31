@@ -130,7 +130,7 @@ async function cacheStaticAssets(
 
   context.on('requestfinished', async request => {
     if (!isStaticAsset(request) || staticAssets.has(request.url())) return
-    const response = await request.response()
+    const response = await request.response().catch(() => undefined)
     if (response?.status() !== 200) return
     const headers = response.headers()
     if (!headers['cache-control']?.includes('immutable')) return
