@@ -12,9 +12,21 @@ const DEFAULT_TWITTER_SITE = '@ethstatus'
 export const DEFAULT_TITLE = 'Status — Make the jump to web3'
 export const DEFAULT_DESCRIPTION =
   'The open-source, decentralised wallet and messenger. Own your crypto and chat privately.'
-const DEFAULT_OG_IMAGE = createCloudinaryUrl(
-  'Open Graph/Status_Open_Graph_01:1200:630'
-)
+/**
+ * `og:locale` takes a `language_TERRITORY` value. A bare `en` is not one, so
+ * parsers that validate the tag drop it.
+ */
+const DEFAULT_OG_LOCALE = 'en_US'
+/**
+ * The dimensions let a platform lay out the preview card before it has
+ * downloaded the image, and the alt text describes it to screen readers.
+ */
+const DEFAULT_OG_IMAGE = {
+  url: createCloudinaryUrl('Open Graph/Status_Open_Graph_01:1200:630'),
+  width: 1200,
+  height: 630,
+  alt: 'The Status logo in a colorful illustrated space scene',
+}
 
 /**
  * Resolve a canonical path to the absolute, query-free URL it should declare.
@@ -108,7 +120,7 @@ export function Metadata(input: Input): Metadata {
       title: ogTitle,
       description: finalDescription,
       siteName: DEFAULT_SITE_NAME,
-      locale: 'en',
+      locale: DEFAULT_OG_LOCALE,
       ...input.openGraph,
     },
     twitter: {
@@ -147,7 +159,7 @@ export function BlogMetadata(config: BlogMetadataConfig): Metadata {
     title,
     description,
     canonical,
-    image = DEFAULT_OG_IMAGE,
+    image = DEFAULT_OG_IMAGE.url,
     publishedTime,
     modifiedTime,
     author,
@@ -182,7 +194,7 @@ export function BlogMetadata(config: BlogMetadataConfig): Metadata {
     description,
     images: image ? [{ url: image, width: 1200, height: 630 }] : undefined,
     siteName: DEFAULT_SITE_NAME,
-    locale: 'en',
+    locale: DEFAULT_OG_LOCALE,
   }
 
   if (canonicalUrl) {
